@@ -14,7 +14,7 @@ INSERT INTO station (station_id, name, city, price_per_litre) VALUES
   (5, 'Test Station 5', 'Zakho',        750);
 
 -- 100 fake cards: C0000001 ... C0000100.
--- Every 20th card (C0000020, 40, 60, 80, 100) is DEACTIVATED, so 5 in total.
+-- Every 20th card (C0000020, 40, 60, 80, 100) is blocked: DEACTIVATED. The rest are AVAILABLE.
 -- n counts from 1 to 100; each number becomes one card.
 INSERT INTO card (card_id, citizen_name, status)
 WITH RECURSIVE n(x) AS (
@@ -24,21 +24,27 @@ WITH RECURSIVE n(x) AS (
 )
 SELECT printf('C%07d', x),
        printf('Test Citizen %03d', x),
-       CASE WHEN x % 20 = 0 THEN 'DEACTIVATED' ELSE 'ACTIVE' END
+       CASE WHEN x % 20 = 0 THEN 'DEACTIVATED' ELSE 'AVAILABLE' END
 FROM n;
 
+-- C0000020 was tapped while blocked (see the flag table below), so a supervisor must check it.
+UPDATE card SET status = 'FLAGGED'   WHERE card_id = 'C0000020';
+-- C0000040 is cancelled for good (the final state).
+UPDATE card SET status = 'CANCELLED' WHERE card_id = 'C0000040';
+
 -- Staff: 1 admin, 2 supervisors, 5 workers.
--- pin_hash = 'PENDING' until the hashing method is agreed with the S3.6 login owner;
--- then replace each one with the real hash.
+-- Workers log in with their worker ID only, so their pin_hash is NULL.
+-- Supervisors and admin: 'PENDING' until the hashing method is agreed with Saba (S3.6),
+-- then each one is replaced with the real hash.
 INSERT INTO staff (staff_id, name, role, pin_hash, active) VALUES
   (1, 'Test Admin',        'ADMIN',      'PENDING', 1),
   (2, 'Test Supervisor A', 'SUPERVISOR', 'PENDING', 1),
   (3, 'Test Supervisor B', 'SUPERVISOR', 'PENDING', 1),
-  (4, 'Test Worker 1',     'WORKER',     'PENDING', 1),
-  (5, 'Test Worker 2',     'WORKER',     'PENDING', 1),
-  (6, 'Test Worker 3',     'WORKER',     'PENDING', 1),
-  (7, 'Test Worker 4',     'WORKER',     'PENDING', 1),
-  (8, 'Test Worker 5',     'WORKER',     'PENDING', 0);  -- removed worker, for US11 AC2
+  (4, 'Test Worker 1',     'WORKER',     NULL,      1),
+  (5, 'Test Worker 2',     'WORKER',     NULL,      1),
+  (6, 'Test Worker 3',     'WORKER',     NULL,      1),
+  (7, 'Test Worker 4',     'WORKER',     NULL,      1),
+  (8, 'Test Worker 5',     'WORKER',     NULL,      0);  -- removed worker, for US11 AC2
 
 -- Fill-ups. Date trick:
 --   'now','localtime','-6 days','weekday 1','start of day' = Monday of THIS week, 00:00

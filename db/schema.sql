@@ -12,13 +12,13 @@ DROP TABLE IF EXISTS staff;
 DROP TABLE IF EXISTS station;
 DROP TABLE IF EXISTS card;
 
--- Fuel cards. Only ACTIVE / DEACTIVATED are stored.
--- "Used this week" and "overridden" are worked out from fill_up and override,
--- so they never go out of date when a new week starts on Monday.
+-- Fuel cards. status uses the CardState names, so a row turns straight into a FuelCard.
+-- Only the 4 long-lasting states are stored. USED_THIS_WEEK and OVERRIDDEN are worked
+-- out from fill_up and override, so they never go out of date when a new week starts.
 CREATE TABLE card (
   card_id      TEXT PRIMARY KEY,
   citizen_name TEXT NOT NULL,
-  status       TEXT NOT NULL CHECK (status IN ('ACTIVE', 'DEACTIVATED'))
+  status       TEXT NOT NULL CHECK (status IN ('AVAILABLE', 'DEACTIVATED', 'FLAGGED', 'CANCELLED'))
 );
 
 -- Fuel stations. price_per_litre turns an IQD amount into litres (or back).
@@ -29,14 +29,16 @@ CREATE TABLE station (
   price_per_litre INTEGER NOT NULL CHECK (price_per_litre > 0)
 );
 
--- Staff accounts. PINs are stored hashed, never as plain text (NFR4).
+-- Staff accounts. Workers start a shift with their worker ID only, so they have no PIN.
+-- Supervisors and admins must have a PIN, stored hashed, never as plain text (NFR4).
 -- active = 1 can log in, active = 0 removed (past fill-ups stay, US12).
 CREATE TABLE staff (
   staff_id INTEGER PRIMARY KEY,
   name     TEXT    NOT NULL,
   role     TEXT    NOT NULL CHECK (role IN ('WORKER', 'SUPERVISOR', 'ADMIN')),
-  pin_hash TEXT    NOT NULL,
-  active   INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+  pin_hash TEXT,
+  active   INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  CHECK (role = 'WORKER' OR pin_hash IS NOT NULL)
 );
 
 -- One row per fill-up. Every column is NOT NULL (NFR5).
