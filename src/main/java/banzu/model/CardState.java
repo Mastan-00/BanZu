@@ -1,31 +1,31 @@
 package banzu.model;
 
 /**
- * The states a BanZu fuel card can be in.
- * Matches the state machine diagram (Figure P4.3) and Table P4.1.
+ * Every state a fuel card can be in.
+ * Same states as our state machine diagram (Figure P4.3).
  */
 public enum CardState {
 
-    /** Active and not used this week, so a fill-up is allowed. */
+    /** Card works and hasn't been used this week yet. */
     AVAILABLE,
 
-    /** Active, and its one fill-up for this week has been saved. */
+    /** Card already had its one fill-up this week. */
     USED_THIS_WEEK,
 
-    /** Active, and a supervisor approved a second fill-up this week. */
+    /** A supervisor allowed an extra fill-up this week. */
     OVERRIDDEN,
 
-    /** Blocked: every fill-up is refused. */
+    /** Card is blocked. No fill-ups at all. */
     DEACTIVATED,
 
-    /** Someone tried to use a deactivated card; waiting for a supervisor to review it. */
+    /** Someone tried to use a blocked card. A supervisor needs to check it. */
     FLAGGED,
 
-    /** The card was cancelled for good (the final state in the diagram). */
+    /** Card is gone for good. Nothing can happen to it anymore. */
     CANCELLED;
 
     /**
-     * Tells whether this state is inside the "Active" superstate.
+     * Is the card still usable? (the "Active" box in the diagram)
      *
      * @return true for AVAILABLE, USED_THIS_WEEK and OVERRIDDEN
      */
