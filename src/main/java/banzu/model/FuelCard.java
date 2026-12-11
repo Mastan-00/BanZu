@@ -1,36 +1,36 @@
 package banzu.model;
 
 /**
- * A citizen's fuel card and its life cycle.
+ * One citizen's fuel card.
  *
- * <p>Each public method is one event from the state machine diagram
- * (Figure P4.3). An event that has no transition from the current state
- * throws {@link IllegalStateException}, so a wrong action can never be
- * saved by mistake (for example, a fill-up on a deactivated card).</p>
+ * <p>The card keeps track of its own state. Each public method is one
+ * arrow from our state machine diagram (Figure P4.3). If you call a method
+ * that isn't allowed right now, it throws an error instead of quietly
+ * doing the wrong thing.</p>
  */
 public class FuelCard {
 
-    private final int cardID;
-    private CardState state;
+    private final String cardID; // text, not a number: RFID chip IDs have letters and leading zeros
+    private CardState state;    // changes as things happen to the card
 
     /**
-     * Creates a newly issued card. This is the "cardIssued" arrow from the
-     * initial black dot, so every new card starts as AVAILABLE.
+     * Makes a brand new card. New cards always start as AVAILABLE.
      *
-     * @param cardID the number stored on the RFID card
+     * @param cardID the card's ID from the RFID chip, e.g. "C0000001"
      */
-    public FuelCard(int cardID) {
+    public FuelCard(String cardID) {
         this(cardID, CardState.AVAILABLE);
     }
 
     /**
-     * Rebuilds a card that already exists, using the state saved in the
-     * database. Used by CardRepository when it loads a card.
+     * Makes a card that already exists, with the state we saved in the
+     * database. CardRepository uses this when it loads a card.
      *
-     * @param cardID the number stored on the RFID card
-     * @param state  the state read from the database
+     * @param cardID the card's ID from the RFID chip, e.g. "C0000001"
+     * @param state  the state we read from the database
      */
-    public FuelCard(int cardID, CardState state) {
+    public FuelCard(String cardID, CardState state) {
+        // A card without a state makes no sense, so stop it right here.
         if (state == null) {
             throw new IllegalArgumentException("A card must have a state.");
         }
@@ -38,46 +38,46 @@ public class FuelCard {
         this.state = state;
     }
 
-    /** @return the card number */
-    public int getCardID() {
+    /** @return the card's ID, e.g. "C0000001" */
+    public String getCardID() {
         return cardID;
     }
 
-    /** @return the current state */
+    /** @return the card's current state */
     public CardState getState() {
         return state;
     }
 
     /**
-     * Tells whether the card is inside the Active superstate.
+     * Is the card still usable (not blocked or cancelled)?
      *
-     * @return true if the card is AVAILABLE, USED_THIS_WEEK or OVERRIDDEN
+     * @return true if AVAILABLE, USED_THIS_WEEK or OVERRIDDEN
      */
     public boolean isActive() {
         return state.isActive();
     }
 
     /**
-     * Tells whether a normal fill-up is allowed right now.
+     * Can this card get a normal fill-up right now?
      *
-     * @return true only when the card is AVAILABLE
+     * @return true only if the card is AVAILABLE
      */
     public boolean canFillUp() {
         return state == CardState.AVAILABLE;
     }
 
-    /** Event fillUpSaved: AVAILABLE to USED_THIS_WEEK. */
+    /** Call after a fill-up is saved. The card is now used for this week. */
     public void fillUpSaved() {
         requireState("fillUpSaved", CardState.AVAILABLE);
         state = CardState.USED_THIS_WEEK;
     }
 
     /**
-     * Event overrideApproved: USED_THIS_WEEK to OVERRIDDEN.
-     * The supervisor's PIN has already been checked by OverrideService
-     * before this is called; the card only needs a reason.
+     * A supervisor allowed a second fill-up this week.
+     * The PIN is checked before this (in OverrideService), so here we
+     * only need the reason.
      *
-     * @param reason why the supervisor allowed a second fill-up
+     * @param reason why the supervisor allowed it, can't be empty
      */
     public void overrideApproved(String reason) {
         requireState("overrideApproved", CardState.USED_THIS_WEEK);
@@ -88,17 +88,17 @@ public class FuelCard {
     }
 
     /**
-     * Event weekStarts [Monday]: USED_THIS_WEEK or OVERRIDDEN go back to
-     * AVAILABLE. Any other state is not affected by a new week, so nothing
-     * happens (in UML an event with no transition is simply ignored).
+     * Runs every Monday. Used cards become AVAILABLE again.
+     * Blocked, flagged or cancelled cards stay as they are.
      */
     public void weekStarts() {
         if (state == CardState.USED_THIS_WEEK || state == CardState.OVERRIDDEN) {
             state = CardState.AVAILABLE;
         }
+        // Any other state: do nothing, a new week doesn't affect it.
     }
 
-    /** Event deactivate(): from any state inside Active to DEACTIVATED. */
+    /** Blocks the card. Only works if the card is currently usable. */
     public void deactivate() {
         if (!state.isActive()) {
             throw invalidEvent("deactivate");
@@ -106,35 +106,35 @@ public class FuelCard {
         state = CardState.DEACTIVATED;
     }
 
-    /** Event reactivate(): DEACTIVATED back to AVAILABLE. */
+    /** Unblocks a blocked card. It starts fresh as AVAILABLE. */
     public void reactivate() {
         requireState("reactivate", CardState.DEACTIVATED);
         state = CardState.AVAILABLE;
     }
 
-    /** Event flag: someone tapped a DEACTIVATED card, so it becomes FLAGGED. */
+    /** Someone tapped a blocked card, so we flag it for a supervisor. */
     public void flag() {
         requireState("flag", CardState.DEACTIVATED);
         state = CardState.FLAGGED;
     }
 
-    /** Event flagReviewed: a supervisor checked the flag, FLAGGED back to DEACTIVATED. */
+    /** A supervisor checked the flag. The card goes back to just blocked. */
     public void flagReviewed() {
         requireState("flagReviewed", CardState.FLAGGED);
         state = CardState.DEACTIVATED;
     }
 
-    /** Event cardCancelled: DEACTIVATED to the final state CANCELLED. */
+    /** Cancels a blocked card for good. There's no way back from this. */
     public void cancel() {
         requireState("cardCancelled", CardState.DEACTIVATED);
         state = CardState.CANCELLED;
     }
 
     /**
-     * Stops an event that is not allowed from the current state.
+     * Throws an error if the card isn't in the state we need.
      *
-     * @param event    the event name, used in the error message
-     * @param expected the only state the event is allowed from
+     * @param event    name of the action, shown in the error
+     * @param expected the state the card has to be in
      */
     private void requireState(String event, CardState expected) {
         if (state != expected) {
@@ -143,10 +143,10 @@ public class FuelCard {
     }
 
     /**
-     * Builds the error used when an event is not allowed.
+     * Makes the error for an action that isn't allowed right now.
      *
-     * @param event the event name
-     * @return an exception whose message names the card, the event and the current state
+     * @param event name of the action
+     * @return an error like "Card 1001: flag is not allowed when the card is AVAILABLE."
      */
     private IllegalStateException invalidEvent(String event) {
         return new IllegalStateException(
