@@ -44,6 +44,7 @@ CREATE TABLE staff (
 -- One row per fill-up. Every column is NOT NULL (NFR5).
 -- The caps are also checked in FillUp.validate; these CHECKs are a second safety net.
 -- scan_ms = time from tap to save, for the average scan time in the daily report (US13).
+-- It defaults to 0 until the scanner measures it (FillUp has no scan time yet).
 CREATE TABLE fill_up (
   fill_up_id INTEGER PRIMARY KEY,
   card_id    TEXT    NOT NULL,
@@ -52,7 +53,7 @@ CREATE TABLE fill_up (
   date_time  TEXT    NOT NULL,
   amount_iqd INTEGER NOT NULL CHECK (amount_iqd > 0 AND amount_iqd <= 30000),
   litres     REAL    NOT NULL CHECK (litres > 0 AND litres <= 40),
-  scan_ms    INTEGER NOT NULL CHECK (scan_ms >= 0),
+  scan_ms    INTEGER NOT NULL DEFAULT 0 CHECK (scan_ms >= 0),
   FOREIGN KEY (card_id)    REFERENCES card(card_id),
   FOREIGN KEY (station_id) REFERENCES station(station_id),
   FOREIGN KEY (worker_id)  REFERENCES staff(staff_id)
