@@ -1,6 +1,7 @@
 package banzu.controller;
 
 import banzu.model.Admin;
+import banzu.model.Staff;
 import banzu.model.StaffService;
 import banzu.model.StationWorker;
 import banzu.model.Supervisor;
@@ -42,7 +43,8 @@ public class LoginController {
      * @param role the role picked in the window
      * @param typedId the text in the ID box
      * @param pin the text in the PIN box
-     * @return an empty string if it worked, otherwise the message to show the person
+     * @return an empty string if it worked, otherwise the message to show the person.
+     *         Picking a role that isn't the person's real role also gives "Access denied".
      */
     public String login(String role, String typedId, String pin) {
         if (typedId == null || typedId.isBlank()) {
@@ -50,7 +52,12 @@ public class LoginController {
         }
         try {
             int staffId = Integer.parseInt(typedId.trim());
-            staffService.login(staffId, needsPin(role) ? pin : null);
+            Staff staff = staffService.login(staffId, needsPin(role) ? pin : null);
+            if (!staff.getRole().equals(role)) {
+                // The role box has to match the staff table, otherwise anyone could pick any role.
+                staffService.logout();
+                return StaffService.ACCESS_DENIED;
+            }
             return "";
         } catch (NumberFormatException notANumber) {
             return "The ID must be a number";

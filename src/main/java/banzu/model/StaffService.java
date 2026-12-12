@@ -12,7 +12,7 @@ import banzu.data.StaffRepository;
 public class StaffService {
 
     /** Same message for an unknown ID, a removed person or a wrong PIN, so a guesser can't tell which. */
-    static final String ACCESS_DENIED = "Access denied";
+    public static final String ACCESS_DENIED = "Access denied";
 
     private final StaffRepository staffRepository;
     private Staff loggedIn;     // null when no one is logged in

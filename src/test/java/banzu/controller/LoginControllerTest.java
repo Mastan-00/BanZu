@@ -76,4 +76,15 @@ class LoginControllerTest {
         assertEquals("", controller.login("SUPERVISOR", "2", SUPERVISOR_PIN));
         assertFalse(controller.isWorkerLoggedIn());
     }
+
+    // Picking a role that doesn't match the staff table is denied, and nobody stays logged in.
+    // Rows: a worker's ID with Supervisor picked, a supervisor's ID with Admin picked,
+    // and a supervisor's ID with Worker picked.
+    @ParameterizedTest
+    @CsvSource({"SUPERVISOR, 4, 2222", "ADMIN, 2, 2222", "WORKER, 2, ''"})
+    void wrongRoleIsDenied(String role, String typedId, String pin) {
+        assertEquals(StaffService.ACCESS_DENIED, controller.login(role, typedId, pin));
+        assertFalse(controller.isWorkerLoggedIn());
+        assertThrows(IllegalStateException.class, () -> controller.getStaffId());
+    }
 }
