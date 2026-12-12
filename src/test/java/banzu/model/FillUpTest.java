@@ -11,6 +11,7 @@ import banzu.data.FillUpRepository;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -34,6 +35,11 @@ class FillUpTest {
         public int save(FillUp fillUp) {
             saved.add(fillUp);
             return NEW_ID;
+        }
+
+        @Override
+        public Optional<FillUp> findLastForCard(String cardID) {
+            return Optional.empty(); // not needed in these tests
         }
     }
 

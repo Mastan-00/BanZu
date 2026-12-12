@@ -1,6 +1,7 @@
 package banzu.data;
 
 import banzu.model.FillUp;
+import java.util.Optional;
 
 /**
  * Where fill-ups get stored.
@@ -18,4 +19,13 @@ public interface FillUpRepository {
      * @return the new fill_up_id the database gave it
      */
     int save(FillUp fillUp);
+
+    /**
+     * Finds the most recent fill-up for a card. WeeklyCheckService uses
+     * it to see if the card was already used this week.
+     *
+     * @param cardID the card, e.g. "C0000001"
+     * @return the latest fill-up, or empty if the card was never used
+     */
+    Optional<FillUp> findLastForCard(String cardID);
 }
