@@ -1,6 +1,7 @@
 package banzu;
 
 import banzu.controller.LoginController;
+import banzu.controller.RFIDScanner;
 import banzu.controller.WorkerScreenController;
 import banzu.data.DatabaseConnection;
 import banzu.data.SqliteCardRepository;
@@ -13,6 +14,8 @@ import banzu.view.LoginView;
 import banzu.view.WorkerScreen;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.Clock;
 import javax.swing.JFrame;
 
@@ -46,8 +49,13 @@ public final class Main {
         SqliteFillUpRepository fillUps = new SqliteFillUpRepository(database);
         WeeklyCheckService weeklyCheck = new WeeklyCheckService(
                 new SqliteCardRepository(database), fillUps, new SqliteFlagRepository(database));
-        WorkerScreen screen = new WorkerScreen(new WorkerScreenController(
-                weeklyCheck, fillUps, STATION_ID, login.getStaffId(), Clock.systemDefaultZone()));
+        int workerId = login.getStaffId();
+        WorkerScreenController controller = new WorkerScreenController(
+                weeklyCheck, fillUps, STATION_ID, workerId, Clock.systemDefaultZone());
+        // No real scanner yet, so the USB streams are empty. Cards are typed in for now.
+        RFIDScanner scanner = new RFIDScanner(STATION_ID, workerId, weeklyCheck, controller,
+                InputStream.nullInputStream(), OutputStream.nullOutputStream());
+        WorkerScreen screen = new WorkerScreen(scanner);
         screen.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         screen.addWindowListener(new WindowAdapter() {
             @Override
