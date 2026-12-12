@@ -57,6 +57,10 @@ class WorkerScreenControllerTest {
 
         @Override
         public void updateState(FuelCard card) {
+            // Same rule as Diya's card table: weekly states are never stored.
+            if (card.getState() == CardState.USED_THIS_WEEK || card.getState() == CardState.OVERRIDDEN) {
+                throw new IllegalStateException("The card table refuses " + card.getState());
+            }
             byId.put(card.getCardID(), card);
         }
     }
@@ -91,7 +95,7 @@ class WorkerScreenControllerTest {
     private void startOn(LocalDate day) {
         Clock clock = Clock.fixed(day.atTime(10, 0).atZone(BAGHDAD).toInstant(), BAGHDAD);
         WeeklyCheckService weeklyCheck = new WeeklyCheckService(cards, fillUps, flags, clock);
-        controller = new WorkerScreenController(weeklyCheck, cards, fillUps, STATION_ID, WORKER_ID, clock);
+        controller = new WorkerScreenController(weeklyCheck, fillUps, STATION_ID, WORKER_ID, clock);
     }
 
     private void addCard(CardState state) {
@@ -113,7 +117,7 @@ class WorkerScreenControllerTest {
 
     @Test
     void cardUsedThisWeekIsRefusedWithNextMonday() {
-        addCard(CardState.USED_THIS_WEEK);
+        addCard(CardState.AVAILABLE); // the table stays AVAILABLE, the fill-up is what counts
         fillUps.save(new FillUp(CARD_ID, 3, WORKER_ID, MONDAY_BEFORE.atTime(9, 0), 20_000, 25.0));
         startOn(WEDNESDAY);
 
@@ -147,7 +151,7 @@ class WorkerScreenControllerTest {
     }
 
     @Test
-    void enterAmountSavesFillUpAndMarksCardUsed() {
+    void enterAmountSavesFillUpAndLeavesCardStateAlone() {
         addCard(CardState.AVAILABLE);
         startOn(WEDNESDAY);
         controller.cardTapped(CARD_ID);
@@ -158,7 +162,22 @@ class WorkerScreenControllerTest {
         assertEquals(CARD_ID, saved.getCardID());
         assertEquals(WORKER_ID, saved.getWorkerId());
         assertEquals(LocalDateTime.of(2026, 12, 16, 10, 0), saved.getDateTime());
-        assertEquals(CardState.USED_THIS_WEEK, cards.byId.get(CARD_ID).getState());
+        // The database only stores long-lasting states, so the card stays AVAILABLE (review on #8).
+        assertEquals(CardState.AVAILABLE, cards.byId.get(CARD_ID).getState());
+        assertFalse(controller.isWaitingForAmount());
+    }
+
+    @Test
+    void secondTapInSameWeekIsRefusedAfterFillUp() {
+        addCard(CardState.AVAILABLE);
+        startOn(WEDNESDAY);
+        controller.cardTapped(CARD_ID);
+        controller.enterAmount(25_000, 30.5);
+
+        String message = controller.cardTapped(CARD_ID);
+
+        assertEquals("Refused: card C0000001 was already used on 2026-12-16 at station 2. "
+                + "Come back on 2026-12-21.", message);
         assertFalse(controller.isWaitingForAmount());
     }
 

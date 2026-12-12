@@ -48,7 +48,7 @@ public class WorkerScreen extends JFrame {
     }
 
     /**
-     * Shows the result of a card tap. Mastan's scanner code calls this.
+     * Shows the result of a card tap. Zahraa's scanner code calls this.
      *
      * @param cardID the ID read from the chip
      */
