@@ -73,19 +73,20 @@ public class RFIDScanner {
         this.workerScreen = screen;
     }
 
-    /**
-     * Waits for the next card ID from the Arduino.
-     *
-     * @return the card ID, or null if the connection has ended
-     * @throws IOException if the USB link fails
-     */
-    public String readCardID() throws IOException {
-        String line = fromArduino.readLine();
-        while (line != null && line.isBlank()) {
-            line = fromArduino.readLine(); // skip empty lines
-        }
-        return line == null ? null : line.trim();
-    }
+    // Commented out until the real scanner is ready. Nothing calls it yet.
+    // /**
+    //  * Waits for the next card ID from the Arduino.
+    //  *
+    //  * @return the card ID, or null if the connection has ended
+    //  * @throws IOException if the USB link fails
+    //  */
+    // public String readCardID() throws IOException {
+    //     String line = fromArduino.readLine();
+    //     while (line != null && line.isBlank()) {
+    //         line = fromArduino.readLine(); // skip empty lines
+    //     }
+    //     return line == null ? null : line.trim();
+    // }
 
     /**
      * Checks a tapped or typed card, shows the result and lights the LED.

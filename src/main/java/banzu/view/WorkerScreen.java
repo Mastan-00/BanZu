@@ -11,7 +11,6 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.time.LocalDate;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -31,7 +30,6 @@ public class WorkerScreen extends JFrame {
     private final transient RFIDScanner scanner;
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
     private final JTextField amountField = new JTextField(FIELD_COLUMNS);
-    private final JComboBox<Unit> unitBox = new JComboBox<>(Unit.values());
     private final JButton confirmButton = new JButton("Confirm");
     private final JTextField cardField = new JTextField(FIELD_COLUMNS);
     private final JButton overrideButton = new JButton("Supervisor override");
@@ -58,17 +56,15 @@ public class WorkerScreen extends JFrame {
     /**
      * Saves what the worker typed.
      *
-     * @param amount the number typed, in the unit picked in the box
+     * @param amount the money typed, in IQD (only IQD for now)
      * @return the money saved, in IQD
      */
     public double enterAmount(double amount) {
-        Unit unit = (Unit) unitBox.getSelectedItem();
-        int iqd = unit.toIqd(amount);
-        LocalDate next = scanner.enterAmount(iqd, unit.toLitres(amount));
-        reset();
-        cardField.setText("");
+        int iqd = Unit.IQD.toIqd(amount);
+        LocalDate next = scanner.enterAmount(iqd, Unit.IQD.toLitres(amount));
+        reset(); // the card ID stays in the box so the worker can see who was saved
         messageLabel.setForeground(OK_COLOUR);
-        print("Saved\nNext allowed date: " + next);
+        print("Saved for " + scanner.currentCardID() + "\nNext allowed date: " + next);
         return iqd;
     }
 
@@ -90,7 +86,6 @@ public class WorkerScreen extends JFrame {
         cardField.selectAll(); // typing a new ID replaces the old one
         setFormEnabled(allowed);
         if (allowed) {
-            unitBox.setSelectedItem(Unit.IQD);
             amountField.setText(String.valueOf((int) scanner.suggestAmount()));
         }
         overrideButton.setVisible(result.status() == Status.ALREADY_USED);
@@ -132,7 +127,6 @@ public class WorkerScreen extends JFrame {
 
     private void setFormEnabled(boolean enabled) {
         amountField.setEnabled(enabled);
-        unitBox.setEnabled(enabled);
         confirmButton.setEnabled(enabled);
     }
 
@@ -153,7 +147,7 @@ public class WorkerScreen extends JFrame {
         JPanel form = new JPanel(new FlowLayout());
         form.add(new JLabel("Amount:"));
         form.add(amountField);
-        form.add(unitBox);
+        form.add(new JLabel("IQD"));
         form.add(confirmButton);
         JPanel override = new JPanel(new FlowLayout());
         override.add(overrideButton);
