@@ -90,7 +90,7 @@ public class DatabaseConnection {
         return LocalDateTime.parse(text, DATE_TIME);
     }
 
- /**
+     /**
      * Drops "--" comments, then splits the script on ";" into single statements.
      * Kept simple on purpose: our .sql scripts must not have ";" or "--" inside
      * text values (like 'a;b'), or that value would be cut in two.
