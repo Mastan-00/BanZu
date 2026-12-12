@@ -7,17 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** Tests every transition in Table P4.1 (FuelCard states and stimuli). */
+/** Checks every arrow in our card state machine (Table P4.1) works, and wrong moves are blocked. */
 class FuelCardTest {
 
     private static final int CARD_ID = 1001;
     private static final String REASON = "Ambulance driver, emergency";
 
+    // Shortcut: gives us a card that's already in the state we want to test.
     private FuelCard cardIn(CardState state) {
         return new FuelCard(CARD_ID, state);
     }
 
-    // ----- Initial state -----
+    // ----- A new card -----
 
     @Test
     void newCardStartsAvailable() {
@@ -26,7 +27,7 @@ class FuelCardTest {
         assertTrue(card.canFillUp());
     }
 
-    // ----- Row: Available -----
+    // ----- From AVAILABLE -----
 
     @Test
     void availableToUsedThisWeekWhenFillUpSaved() {
@@ -43,7 +44,7 @@ class FuelCardTest {
         assertEquals(CardState.DEACTIVATED, card.getState());
     }
 
-    // ----- Row: UsedThisWeek -----
+    // ----- From USED_THIS_WEEK -----
 
     @Test
     void usedThisWeekToOverriddenWithReason() {
@@ -55,6 +56,7 @@ class FuelCardTest {
     @Test
     void overrideWithEmptyReasonIsRefused() {
         FuelCard card = cardIn(CardState.USED_THIS_WEEK);
+        // A blank reason must be refused, and the card must stay the same.
         assertThrows(IllegalArgumentException.class, () -> card.overrideApproved("  "));
         assertEquals(CardState.USED_THIS_WEEK, card.getState());
     }
@@ -76,10 +78,11 @@ class FuelCardTest {
     @Test
     void secondFillUpInSameWeekIsRefused() {
         FuelCard card = cardIn(CardState.USED_THIS_WEEK);
+        // The once-a-week rule: a second fill-up must fail.
         assertThrows(IllegalStateException.class, card::fillUpSaved);
     }
 
-    // ----- Row: Overridden -----
+    // ----- From OVERRIDDEN -----
 
     @Test
     void overriddenToAvailableWhenWeekStarts() {
@@ -95,7 +98,7 @@ class FuelCardTest {
         assertEquals(CardState.DEACTIVATED, card.getState());
     }
 
-    // ----- Row: Deactivated -----
+    // ----- From DEACTIVATED -----
 
     @Test
     void deactivatedToFlaggedWhenTapped() {
@@ -126,7 +129,7 @@ class FuelCardTest {
         assertThrows(IllegalStateException.class, card::fillUpSaved);
     }
 
-    // ----- Row: Flagged -----
+    // ----- From FLAGGED -----
 
     @Test
     void flaggedToDeactivatedWhenReviewed() {
@@ -135,7 +138,7 @@ class FuelCardTest {
         assertEquals(CardState.DEACTIVATED, card.getState());
     }
 
-    // ----- Final state and other invalid events -----
+    // ----- Things that should NOT work -----
 
     @Test
     void cancelledCardAcceptsNoEvents() {
