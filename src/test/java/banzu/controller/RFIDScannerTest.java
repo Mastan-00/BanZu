@@ -13,6 +13,7 @@ import banzu.model.WeeklyCheckService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ class RFIDScannerTest {
 
     private final ByteArrayOutputStream sent = new ByteArrayOutputStream();
     private String message;
+    private RFIDScanner.Status status;
     private FillUp lastFillUp;
 
     /** A scanner with one known card and fake database and USB link. */
@@ -53,8 +55,15 @@ class RFIDScannerTest {
             }
         };
         WeeklyCheckService check = new WeeklyCheckService(cards, fillUps, flag -> { });
-        return new RFIDScanner(1, 4, check, (id, text) -> message = text,
+        WorkerScreenController controller =
+                new WorkerScreenController(check, fillUps, 1, 4, Clock.systemDefaultZone());
+        RFIDScanner scanner = new RFIDScanner(1, 4, check, controller,
                 new ByteArrayInputStream(input.getBytes()), sent);
+        scanner.setWorkerScreen(result -> {
+            message = result.message();
+            status = result.status();
+        });
+        return scanner;
     }
 
     @Test
@@ -79,7 +88,7 @@ class RFIDScannerTest {
         scanner("").handleCard(CARD_ID);
 
         assertEquals("R", sent.toString());
-        assertTrue(message.contains("already used"));
+        assertTrue(message.contains("Already used"));
     }
 
     @Test
@@ -87,6 +96,7 @@ class RFIDScannerTest {
         scanner("").handleCard("FFFFFFFF");
 
         assertEquals("R", sent.toString());
+        assertEquals(RFIDScanner.Status.UNKNOWN, status);
     }
 
     @ParameterizedTest
