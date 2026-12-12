@@ -70,6 +70,17 @@ public class WeeklyCheckService {
     }
 
     /**
+     * Is there a card with this ID at all? Lets the screen tell an
+     * unknown card apart from a blocked one.
+     *
+     * @param cardID the ID read from the chip
+     * @return true if the card is in our records
+     */
+    public boolean isKnown(String cardID) {
+        return cards.findById(cardID).isPresent();
+    }
+
+    /**
      * Has the card NOT been used yet this week?
      * Call isActive first. This only looks at the dates.
      *

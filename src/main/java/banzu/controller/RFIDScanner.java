@@ -7,9 +7,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.function.BiConsumer;
+import java.time.LocalDate;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Talks to the Arduino. It reads the tapped card's ID, asks if the card
@@ -20,15 +22,23 @@ public class RFIDScanner {
     static final char GREEN = 'G';
     static final char RED = 'R';
 
-    static final String MSG_ALLOWED = "Card %s can fill up.";
-    static final String MSG_REFUSED = "Card %s is blocked or unknown.";
-    static final String MSG_USED = "Card %s was already used this week. Come back on %s.";
+    /** The four things that can happen when a card is tapped. */
+    public enum Status { ALLOWED, ALREADY_USED, INACTIVE, UNKNOWN }
+
+    /**
+     * What the screen needs to show after a tap.
+     *
+     * @param status  which of the four results it is
+     * @param message the text for the worker
+     */
+    public record ScanResult(Status status, String message) { }
 
     private final int stationId;
     private final int workerId;
     private String currentCardID;
     private final WeeklyCheckService checkService;
-    private final BiConsumer<String, String> workerScreen; // gets the card ID and message
+    private final WorkerScreenController controller; // flags and saves
+    private Consumer<ScanResult> workerScreen = result -> { };
     private final BufferedReader fromArduino;
     private final OutputStream toArduino;
 
@@ -39,19 +49,28 @@ public class RFIDScanner {
      * @param stationId    the station the scanner is at
      * @param workerId     the worker on shift
      * @param checkService the once-a-week rule
-     * @param workerScreen shows the result to the worker
+     * @param controller   flags refused cards and saves fill-ups
      * @param input        what the Arduino sends
      * @param output       what we send to the Arduino
      */
     public RFIDScanner(int stationId, int workerId, WeeklyCheckService checkService,
-            BiConsumer<String, String> workerScreen, InputStream input, OutputStream output) {
+            WorkerScreenController controller, InputStream input, OutputStream output) {
         this.stationId = stationId;
         this.workerId = workerId;
         this.checkService = checkService;
-        this.workerScreen = workerScreen;
+        this.controller = controller;
         this.fromArduino =
                 new BufferedReader(new InputStreamReader(input, StandardCharsets.US_ASCII));
         this.toArduino = output;
+    }
+
+    /**
+     * Sets the screen that shows each result.
+     *
+     * @param screen gets the result of every tap
+     */
+    public void setWorkerScreen(Consumer<ScanResult> screen) {
+        this.workerScreen = screen;
     }
 
     /**
@@ -69,22 +88,57 @@ public class RFIDScanner {
     }
 
     /**
-     * Checks a tapped card, shows the result and lights the LED (US1, US14).
+     * Checks a tapped or typed card, shows the result and lights the LED.
      *
-     * @param cardID the ID read from the chip
+     * @param cardID the ID from the chip or the manual box
      */
     public void handleCard(String cardID) {
         if (cardID == null || cardID.isBlank()) {
             throw new IllegalArgumentException("Card ID is empty.");
         }
-        currentCardID = cardID;
-        if (!checkService.isActive(cardID)) {
-            show(String.format(MSG_REFUSED, cardID), RED);
-        } else if (!checkService.check(cardID)) {
-            show(String.format(MSG_USED, cardID, checkService.nextAllowedDate(cardID)), RED);
-        } else {
-            show(String.format(MSG_ALLOWED, cardID), GREEN);
+        currentCardID = cardID.trim().toUpperCase(Locale.ROOT);
+        controller.cardTapped(currentCardID); // flags refused cards, remembers allowed ones
+        ScanResult result = resultFor(currentCardID);
+        workerScreen.accept(result);
+        light(result.status() == Status.ALLOWED ? GREEN : RED);
+    }
+
+    /** @return the ID of the last card checked, or null before the first one */
+    public String currentCardID() {
+        return currentCardID;
+    }
+
+    /**
+     * Saves the fill-up for the card that was just allowed.
+     *
+     * @param amountIqd the money paid
+     * @param litres    the fuel given
+     * @return the next day this card can come back
+     */
+    public LocalDate enterAmount(int amountIqd, double litres) {
+        controller.enterAmount(amountIqd, litres);
+        return checkService.nextAllowedDate(currentCardID);
+    }
+
+    private ScanResult resultFor(String cardID) {
+        if (!checkService.isKnown(cardID)) {
+            return new ScanResult(Status.UNKNOWN, "Unknown card");
         }
+        if (!checkService.isActive(cardID)) {
+            return new ScanResult(Status.INACTIVE, "Inactive card!");
+        }
+        LocalDate next = checkService.nextAllowedDate(cardID);
+        if (!checkService.check(cardID)) {
+            return new ScanResult(Status.ALREADY_USED, usedMessage(cardID, next));
+        }
+        return new ScanResult(Status.ALLOWED, "Allowed\nNext allowed date: today");
+    }
+
+    private String usedMessage(String cardID, LocalDate next) {
+        Optional<FillUp> last = checkService.lastFillUp(cardID);
+        String lastUse = last.map(fillUp -> "Last use: " + fillUp.getDateTime().toLocalDate()
+                + " at station " + fillUp.getStationId()).orElse("");
+        return "Already used\n" + lastUse + "\nNext allowed date: " + next;
     }
 
     /**
@@ -96,13 +150,12 @@ public class RFIDScanner {
         return FillUp.MAX_IQD;
     }
 
-    private void show(String message, char light) {
-        workerScreen.accept(currentCardID, message);
+    private void light(char colour) {
         try {
-            toArduino.write(light);
+            toArduino.write(colour);
             toArduino.flush();
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not reach the scanner.", e);
+            // Scanner unplugged: the screen still works, there is just no light (US1).
         }
     }
 }
