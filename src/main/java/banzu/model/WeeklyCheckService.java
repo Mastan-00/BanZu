@@ -115,11 +115,11 @@ public class WeeklyCheckService {
      * @param workerId  the worker on shift
      */
     public void flag(String cardID, int stationId, int workerId) {
-        if (isActive(cardID)) {
+        Optional<FuelCard> card = cards.findById(cardID); // load once, use it for both checks
+        if (card.map(FuelCard::isActive).orElse(false)) {
             // Only refused cards get flagged. A good card here is a bug in the caller.
             throw new IllegalStateException("Card " + cardID + " is active, so it can't be flagged.");
         }
-        Optional<FuelCard> card = cards.findById(cardID);
         String reason = card.isPresent() ? REASON_BLOCKED : REASON_UNKNOWN;
         card.ifPresent(this::markFlagged);
         flags.save(new Flag(cardID, stationId, workerId, LocalDateTime.now(clock), reason));
