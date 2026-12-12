@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /** Checks every arrow in our card state machine (Table P4.1) works, and wrong moves are blocked. */
 class FuelCardTest {
 
-    private static final int CARD_ID = 1001;
+    private static final String CARD_ID = "C0000001";
     private static final String REASON = "Ambulance driver, emergency";
 
     // Shortcut: gives us a card that's already in the state we want to test.

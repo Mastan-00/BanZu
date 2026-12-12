@@ -10,15 +10,15 @@ package banzu.model;
  */
 public class FuelCard {
 
-    private final int cardID;   // never changes once the card exists
+    private final String cardID; // text, not a number: RFID chip IDs have letters and leading zeros
     private CardState state;    // changes as things happen to the card
 
     /**
      * Makes a brand new card. New cards always start as AVAILABLE.
      *
-     * @param cardID the number on the RFID card
+     * @param cardID the card's ID from the RFID chip, e.g. "C0000001"
      */
-    public FuelCard(int cardID) {
+    public FuelCard(String cardID) {
         this(cardID, CardState.AVAILABLE);
     }
 
@@ -26,10 +26,10 @@ public class FuelCard {
      * Makes a card that already exists, with the state we saved in the
      * database. CardRepository uses this when it loads a card.
      *
-     * @param cardID the number on the RFID card
+     * @param cardID the card's ID from the RFID chip, e.g. "C0000001"
      * @param state  the state we read from the database
      */
-    public FuelCard(int cardID, CardState state) {
+    public FuelCard(String cardID, CardState state) {
         // A card without a state makes no sense, so stop it right here.
         if (state == null) {
             throw new IllegalArgumentException("A card must have a state.");
@@ -38,8 +38,8 @@ public class FuelCard {
         this.state = state;
     }
 
-    /** @return the card number */
-    public int getCardID() {
+    /** @return the card's ID, e.g. "C0000001" */
+    public String getCardID() {
         return cardID;
     }
 
