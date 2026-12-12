@@ -94,6 +94,19 @@ class FillUpTest {
         assertThrows(IllegalArgumentException.class, fillUp::validate);
     }
 
+    // Diya's review: a station or worker ID of 0 means it was never set (NFR5).
+    @ParameterizedTest(name = "station {0}, worker {1} is refused")
+    @CsvSource({
+        "0,  3",
+        "-1, 3",
+        "1,  0",
+        "1, -1"
+    })
+    void missingStationOrWorkerIsRefused(int stationId, int workerId) {
+        FillUp fillUp = new FillUp(CARD_ID, stationId, workerId, WHEN, GOOD_IQD, GOOD_LITRES);
+        assertThrows(IllegalArgumentException.class, fillUp::validate);
+    }
+
     // ----- Saving -----
 
     @Test
