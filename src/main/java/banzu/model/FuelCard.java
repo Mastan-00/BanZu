@@ -146,7 +146,7 @@ public class FuelCard {
      * Makes the error for an action that isn't allowed right now.
      *
      * @param event name of the action
-     * @return an error like "Card C0000001: flag is not allowed when the card is AVAILABLE."
+     * @return an error like "Card 1001: flag is not allowed when the card is AVAILABLE."
      */
     private IllegalStateException invalidEvent(String event) {
         return new IllegalStateException(
