@@ -1,0 +1,80 @@
+package banzu.data;
+
+import banzu.model.FillUp;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Optional;
+
+/** Saves and loads fill-ups in the fill_up table. */
+public class SqliteFillUpRepository implements FillUpRepository {
+
+    private static final String INSERT =
+            "INSERT INTO fill_up (card_id, station_id, worker_id, date_time, amount_iqd, litres) "
+            + "VALUES (?, ?, ?, ?, ?, ?)";
+
+    // Newest first. If two have the same time, the one saved later wins.
+    private static final String FIND_LAST =
+            "SELECT fill_up_id, card_id, station_id, worker_id, date_time, amount_iqd, litres "
+            + "FROM fill_up WHERE card_id = ? ORDER BY date_time DESC, fill_up_id DESC LIMIT 1";
+
+    private final DatabaseConnection database;
+
+    /** @param database where to connect */
+    public SqliteFillUpRepository(DatabaseConnection database) {
+        this.database = database;
+    }
+
+    @Override
+    public int save(FillUp fillUp) {
+        try (Connection connection = database.open();
+             PreparedStatement insert = connection.prepareStatement(INSERT, Statement.RETURN_GENERATED_KEYS)) {
+            // "?" placeholders, never string gluing, so a card ID can't sneak in SQL.
+            insert.setString(1, fillUp.getCardID());
+            insert.setInt(2, fillUp.getStationId());
+            insert.setInt(3, fillUp.getWorkerId());
+            insert.setString(4, DatabaseConnection.toText(fillUp.getDateTime()));
+            insert.setInt(5, fillUp.getAmountIqd());
+            insert.setDouble(6, fillUp.getLitres());
+            insert.executeUpdate();
+            return newId(insert);
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not save fill-up for card " + fillUp.getCardID(), e);
+        }
+    }
+
+    @Override
+    public Optional<FillUp> findLastForCard(String cardID) {
+        try (Connection connection = database.open();
+             PreparedStatement select = connection.prepareStatement(FIND_LAST)) {
+            select.setString(1, cardID);
+            try (ResultSet row = select.executeQuery()) {
+                return row.next() ? Optional.of(toFillUp(row)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not load fill-ups for card " + cardID, e);
+        }
+    }
+
+    /** The database picks the fill_up_id itself, so we read it back after the insert. */
+    private int newId(PreparedStatement insert) throws SQLException {
+        try (ResultSet keys = insert.getGeneratedKeys()) {
+            keys.next();
+            return keys.getInt(1);
+        }
+    }
+
+    /** Turns one table row into a FillUp object. */
+    private FillUp toFillUp(ResultSet row) throws SQLException {
+        return new FillUp(
+                row.getInt("fill_up_id"),
+                row.getString("card_id"),
+                row.getInt("station_id"),
+                row.getInt("worker_id"),
+                DatabaseConnection.toDateTime(row.getString("date_time")),
+                row.getInt("amount_iqd"),
+                row.getDouble("litres"));
+    }
+}
