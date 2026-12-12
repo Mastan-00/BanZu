@@ -70,7 +70,7 @@ public class FillUp {
     /**
      * Checks this fill-up is allowed. Throws an error if it isn't.
      * Refuses more than 30,000 IQD or more than 40 litres, and
-     * any fill-up with a missing card, date or amount.
+     * any fill-up with a missing card, station, worker, date or amount.
      */
     public void validate() {
         requireDetails();
@@ -133,13 +133,17 @@ public class FillUp {
         return litres;
     }
 
-    /** Every fill-up needs a card and a time, or the reports can't use it. */
+    /** Every fill-up needs a card, a station, a worker and a time, or the reports can't use it. */
     private void requireDetails() {
         if (cardID == null || cardID.isBlank()) {
             throw new IllegalArgumentException("A fill-up needs a card ID.");
         }
         if (dateTime == null) {
             throw new IllegalArgumentException("A fill-up needs a date and time.");
+        }
+        // IDs start at 1 in the database, so 0 or less means it was never filled in.
+        if (stationId <= 0 || workerId <= 0) {
+            throw new IllegalArgumentException("A fill-up needs a real station and worker.");
         }
     }
 
