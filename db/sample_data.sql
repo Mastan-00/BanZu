@@ -34,12 +34,12 @@ UPDATE card SET status = 'CANCELLED' WHERE card_id = 'C0000040';
 
 -- Staff: 1 admin, 2 supervisors, 5 workers.
 -- Workers log in with their worker ID only, so their pin_hash is NULL.
--- Supervisors and admin: 'PENDING' until the hashing method is agreed with Saba (S3.6),
--- then each one is replaced with the real hash.
+-- Supervisors and admin: salted SHA-256 hashes made by PinHasher.hash (salt:hash).
+-- The test PINs are in our ClickUp, not here: we never commit PINs.
 INSERT INTO staff (staff_id, name, role, pin_hash, active) VALUES
-  (1, 'Test Admin',        'ADMIN',      'PENDING', 1),
-  (2, 'Test Supervisor A', 'SUPERVISOR', 'PENDING', 1),
-  (3, 'Test Supervisor B', 'SUPERVISOR', 'PENDING', 1),
+  (1, 'Test Admin',        'ADMIN',      'DN5X2JixUG64pML2c61OGQ==:ePqr9tzrM5RtI4z3Fkdcm4R8788ZbyvqrlX9x+uwUrk=', 1),
+  (2, 'Test Supervisor A', 'SUPERVISOR', '/Cl7SAV6uM6nq356J5043w==:nMwJEgpT9TIkG8ljd7vzZTOggjiiomyBOBL4qv1Ys7A=', 1),
+  (3, 'Test Supervisor B', 'SUPERVISOR', '4JRT6t2amII/fFWhMv67QQ==:D1I8CrmNAWHn1fFeQsyYot1sengz76JwpsyC7OYgNYQ=', 1),
   (4, 'Test Worker 1',     'WORKER',     NULL,      1),
   (5, 'Test Worker 2',     'WORKER',     NULL,      1),
   (6, 'Test Worker 3',     'WORKER',     NULL,      1),
