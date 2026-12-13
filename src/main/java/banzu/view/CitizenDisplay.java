@@ -1,9 +1,11 @@
 package banzu.view;
 
 import banzu.controller.RFIDScanner.ScanResult;
+import banzu.controller.RFIDScanner.Status;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import java.awt.Font;
+import java.awt.Color;
 
 
 //Shows in large text messages corresponding to the result of a card scan, 
@@ -14,6 +16,8 @@ public class CitizenDisplay extends JFrame {
     private static final int WINDOW_WIDTH = 420;
     private static final int WINDOW_HEIGHT = 240;
     private static final int MESSAGE_FONT_SIZE = 24;
+    private static final Color OK_COLOUR = new Color(0, 130, 0);
+    private static final Color REFUSED_COLOUR = new Color(190, 0, 0);
 
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
 
@@ -25,6 +29,22 @@ public class CitizenDisplay extends JFrame {
         add(messageLabel, java.awt.BorderLayout.CENTER);
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
 
+        print(result);
+    }
+
+    public void print(ScanResult result) {
+        String msg;
+        if (result.status() == Status.ALLOWED) {
+            messageLabel.setForeground(OK_COLOUR);
+            msg = "Allowed today";
+        } else if (result.status() == Status.INACTIVE || result.status() == Status.UNKNOWN) {
+            messageLabel.setForeground(REFUSED_COLOUR);
+            msg = "Card refused";
+        } else {
+            messageLabel.setForeground(Color.BLACK);
+            msg = result.message();
+        }
+        messageLabel.setText("<html><center>" + msg.replace("\n", "<br>") + "</center></html>");
     }
     
 }
