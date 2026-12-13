@@ -63,11 +63,6 @@ class ScannerListenerTest {
             public Optional<FillUp> findLastForCard(String id) {
                 return Optional.empty();
             }
-            
-        @Override
-        public List<FillUp> findByCard(String cardID) {
-            return List.of(); // not needed in these tests
-        }
         };
         WeeklyCheckService check = new WeeklyCheckService(cards, fillUps, flag -> { });
         WorkerScreenController controller =

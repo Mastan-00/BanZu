@@ -71,11 +71,6 @@ class OverrideServiceTest {
         public Optional<FillUp> findLastForCard(String cardID) {
             return fillUps.stream().filter(f -> f.getCardID().equals(cardID)).reduce((first, second) -> second);
         }
-        
-        @Override
-        public List<FillUp> findByCard(String cardID) {
-            return List.of(); // not needed in these tests
-        }
     }
 
     private class FakeOverrides implements OverrideRepository {

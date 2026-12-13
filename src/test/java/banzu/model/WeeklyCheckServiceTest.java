@@ -71,11 +71,6 @@ class WeeklyCheckServiceTest {
         public Optional<FillUp> findLastForCard(String cardID) {
             return Optional.ofNullable(last);
         }
-        
-        @Override
-        public List<FillUp> findByCard(String cardID) {
-            return List.of(); // not needed in these tests
-        }
     }
 
     private static class FakeFlags implements FlagRepository {
