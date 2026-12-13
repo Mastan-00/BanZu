@@ -1,7 +1,10 @@
 package banzu;
 
+import banzu.controller.DemoCardList;
 import banzu.controller.LoginController;
 import banzu.controller.RFIDScanner;
+import banzu.controller.ScannerListener;
+import banzu.controller.UsbPort;
 import banzu.controller.WorkerScreenController;
 import banzu.data.DatabaseConnection;
 import banzu.data.SqliteCardRepository;
@@ -17,6 +20,7 @@ import java.awt.event.WindowEvent;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Clock;
+import java.util.Optional;
 import javax.swing.JFrame;
 
 /** Where the app starts. It shows the login window first and opens the worker screen once a worker has logged in. */
@@ -52,18 +56,33 @@ public final class Main {
         int workerId = login.getStaffId();
         WorkerScreenController controller = new WorkerScreenController(
                 weeklyCheck, fillUps, STATION_ID, workerId, Clock.systemDefaultZone());
-        // No real scanner yet, so the USB streams are empty. Cards are typed in for now.
+        // No Arduino plugged in: empty streams, and cards are typed in instead.
+        Optional<UsbPort> usb = UsbPort.openArduino();
+        InputStream fromArduino = usb.map(UsbPort::input).orElse(InputStream.nullInputStream());
+        OutputStream toArduino = usb.map(UsbPort::output).orElse(OutputStream.nullOutputStream());
         RFIDScanner scanner = new RFIDScanner(STATION_ID, workerId, weeklyCheck, controller,
-                InputStream.nullInputStream(), OutputStream.nullOutputStream());
+                fromArduino, toArduino);
         WorkerScreen screen = new WorkerScreen(scanner);
+        Optional<ScannerListener> listener =
+                usb.map(port -> new ScannerListener(scanner, new DemoCardList(), port));
+        listener.ifPresent(ScannerListener::start);
         screen.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         screen.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
+                listener.ifPresent(Main::stopListening);
                 login.logout();
                 loginView.showAgain();
             }
         });
         screen.setVisible(true);
+    }
+
+    private static void stopListening(ScannerListener listener) {
+        try {
+            listener.close();
+        } catch (Exception e) {
+            System.err.println("Could not close the scanner port: " + e.getMessage());
+        }
     }
 }
