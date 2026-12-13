@@ -73,27 +73,28 @@ public class RFIDScanner {
         this.workerScreen = screen;
     }
 
-    // Commented out until the real scanner is ready. Nothing calls it yet.
-    // /**
-    //  * Waits for the next card ID from the Arduino.
-    //  *
-    //  * @return the card ID, or null if the connection has ended
-    //  * @throws IOException if the USB link fails
-    //  */
-    // public String readCardID() throws IOException {
-    //     String line = fromArduino.readLine();
-    //     while (line != null && line.isBlank()) {
-    //         line = fromArduino.readLine(); // skip empty lines
-    //     }
-    //     return line == null ? null : line.trim();
-    // }
+    /**
+     * Waits for the next line from the Arduino. Empty lines are skipped.
+     *
+     * @return the chip UID, or null if the connection has ended
+     * @throws IOException if the USB link fails
+     */
+    public String readCardID() throws IOException {
+        String line = fromArduino.readLine();
+        while (line != null && line.isBlank()) {
+            line = fromArduino.readLine();
+        }
+        return line == null ? null : line.trim();
+    }
 
     /**
      * Checks a tapped or typed card, shows the result and lights the LED.
+     * Taps come from the listener thread and typed IDs from the screen,
+     * so only one runs at a time.
      *
      * @param cardID the ID from the chip or the manual box
      */
-    public void handleCard(String cardID) {
+    public synchronized void handleCard(String cardID) {
         if (cardID == null || cardID.isBlank()) {
             throw new IllegalArgumentException("Card ID is empty.");
         }
@@ -116,7 +117,7 @@ public class RFIDScanner {
      * @param litres    the fuel given
      * @return the next day this card can come back
      */
-    public LocalDate enterAmount(int amountIqd, double litres) {
+    public synchronized LocalDate enterAmount(int amountIqd, double litres) {
         controller.enterAmount(amountIqd, litres);
         return checkService.nextAllowedDate(currentCardID);
     }

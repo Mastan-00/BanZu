@@ -1,6 +1,7 @@
 package banzu.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,7 @@ import banzu.model.FuelCard;
 import banzu.model.WeeklyCheckService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -64,14 +66,13 @@ class RFIDScannerTest {
         return scanner;
     }
 
-    // Back in when readCardID() is used again with the real scanner.
-    // @Test
-    // void readsOneCardIdPerLine() throws IOException {
-    //     RFIDScanner scanner = scanner("\r\n" + CARD_ID + "\r\n");
-    //
-    //     assertEquals(CARD_ID, scanner.readCardID());
-    //     assertNull(scanner.readCardID());
-    // }
+    @Test
+    void readsOneCardIdPerLine() throws IOException {
+        RFIDScanner scanner = scanner("\r\n" + CARD_ID + "\r\n");
+
+        assertEquals(CARD_ID, scanner.readCardID());
+        assertNull(scanner.readCardID());
+    }
 
     @Test
     void allowedCardGetsGreen() {
