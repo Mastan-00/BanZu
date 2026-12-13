@@ -33,9 +33,15 @@ public interface FillUpRepository {
     /**
      * Finds every fill-up of one card, newest first, for the card history screen (US5).
      *
+     * <p>It has a default body so test fakes that never need the history don't have to
+     * write this method. SqliteFillUpRepository replaces it with the real SQL.</p>
+     *
      * @param cardID the card, e.g. "C0000001"
      * @return all its fill-ups; an empty list (never null) if the card was never used
      * @throws IllegalArgumentException if the card ID is empty
+     * @throws UnsupportedOperationException if this repository can't search the history
      */
-    List<FillUp> findByCard(String cardID);
+    default List<FillUp> findByCard(String cardID) {
+        throw new UnsupportedOperationException("This FillUpRepository can't search a card's history.");
+    }
 }
