@@ -41,6 +41,12 @@ class FillUpTest {
         public Optional<FillUp> findLastForCard(String cardID) {
             return Optional.empty(); // not needed in these tests
         }
+        
+        @Override
+        public List<FillUp> findByCard(String cardID) {
+            return List.of(); // not needed in these tests
+        }
+
     }
 
     // Shortcut: a normal fill-up with the amount and litres we want to test.

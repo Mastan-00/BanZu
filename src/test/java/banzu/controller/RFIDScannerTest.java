@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,6 +54,11 @@ class RFIDScannerTest {
             public Optional<FillUp> findLastForCard(String id) {
                 return Optional.ofNullable(lastFillUp);
             }
+            
+        @Override
+        public List<FillUp> findByCard(String cardID) {
+            return List.of(); // not needed in these tests
+        }
         };
         WeeklyCheckService check = new WeeklyCheckService(cards, fillUps, flag -> { });
         WorkerScreenController controller =

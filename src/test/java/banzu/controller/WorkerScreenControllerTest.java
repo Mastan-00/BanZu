@@ -78,6 +78,11 @@ class WorkerScreenControllerTest {
         public Optional<FillUp> findLastForCard(String cardID) {
             return saved.stream().filter(f -> f.getCardID().equals(cardID)).reduce((a, b) -> b);
         }
+        
+        @Override
+        public List<FillUp> findByCard(String cardID) {
+            return List.of(); // not needed in these tests
+        }
     }
 
     private static class FakeFlags implements FlagRepository {
