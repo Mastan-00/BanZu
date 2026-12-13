@@ -6,14 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import banzu.data.StaffRepository;
+import banzu.model.FakeStaffRepository;
 import banzu.model.PinHasher;
-import banzu.model.Staff;
 import banzu.model.StaffService;
 import banzu.model.StationWorker;
 import banzu.model.Supervisor;
-import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,13 +26,11 @@ class LoginControllerTest {
 
     @BeforeEach
     void setUp() {
-        Map<Integer, Staff> staff = Map.of(
-                2, new Supervisor(2, "Test Supervisor A", PinHasher.hash(SUPERVISOR_PIN), true),
-                4, new StationWorker(4, "Test Worker 1", true),
-                8, new StationWorker(8, "Test Worker 5", false));
-        // StaffRepository only has one method, so a lambda works fine instead of the database.
-        StaffRepository fakeRepository = id -> Optional.ofNullable(staff.get(id));
-        controller = new LoginController(new StaffService(fakeRepository));
+        FakeStaffRepository staff = new FakeStaffRepository();
+        staff.add(new Supervisor(2, "Test Supervisor A", PinHasher.hash(SUPERVISOR_PIN), true));
+        staff.add(new StationWorker(4, "Test Worker 1", true));
+        staff.add(new StationWorker(8, "Test Worker 5", false));
+        controller = new LoginController(new StaffService(staff));
     }
 
     // US11 AC1: a valid worker ID logs in with no message, and the scan screen gets that ID.
