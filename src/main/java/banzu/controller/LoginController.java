@@ -1,5 +1,6 @@
 package banzu.controller;
 
+import banzu.data.DatabaseException;
 import banzu.model.Admin;
 import banzu.model.Staff;
 import banzu.model.StaffService;
@@ -63,6 +64,9 @@ public class LoginController {
             return "The ID must be a number";
         } catch (IllegalArgumentException denied) {
             return denied.getMessage();
+        } catch (DatabaseException broken) {
+            // Show it in the window, otherwise pressing Log in just looks like it did nothing.
+            return "Can't reach the database. Please tell an admin.";
         }
     }
 

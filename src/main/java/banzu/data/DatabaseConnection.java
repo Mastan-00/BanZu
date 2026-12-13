@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
@@ -67,6 +68,35 @@ public class DatabaseConnection {
             }
         } catch (IOException | SQLException e) {
             throw new DatabaseException("Could not run " + script, e);
+        }
+    }
+
+    /**
+     * Builds the database from the scripts the first time the app runs.
+     * A fresh clone has no banzu.db (git ignores *.db), so without this every login fails.
+     *
+     * @param schema the tables script, db/schema.sql
+     * @param sampleData the test data script, db/sample_data.sql
+     * @return true if the database was just built, false if it already had tables
+     */
+    public boolean setUpIfEmpty(Path schema, Path sampleData) {
+        if (hasTables()) {
+            return false;
+        }
+        runScript(schema);
+        runScript(sampleData);
+        return true;
+    }
+
+    /** Checks for the staff table, since a brand new SQLite file is completely empty. */
+    private boolean hasTables() {
+        try (Connection connection = open();
+             Statement statement = connection.createStatement();
+             ResultSet row = statement.executeQuery(
+                     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'staff'")) {
+            return row.next();
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not open the database", e);
         }
     }
 
