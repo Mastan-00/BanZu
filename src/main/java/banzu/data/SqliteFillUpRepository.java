@@ -6,6 +6,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** Saves and loads fill-ups in the fill_up table. */
@@ -15,10 +17,16 @@ public class SqliteFillUpRepository implements FillUpRepository {
             "INSERT INTO fill_up (card_id, station_id, worker_id, date_time, amount_iqd, litres) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
 
-    // Newest first. If two have the same time, the one saved later wins.
-    private static final String FIND_LAST =
+    // One card's fill-ups, newest first. If two have the same time, the one saved later
+    // comes first. Shared by both find methods, so the order is written only once.
+    private static final String FIND_BY_CARD =
             "SELECT fill_up_id, card_id, station_id, worker_id, date_time, amount_iqd, litres "
-            + "FROM fill_up WHERE card_id = ? ORDER BY date_time DESC, fill_up_id DESC LIMIT 1";
+            + "FROM fill_up WHERE card_id = ? ORDER BY date_time DESC, fill_up_id DESC";
+
+    // Just the newest one, for the weekly check.
+    private static final String FIND_LAST = FIND_BY_CARD + " LIMIT 1";
+
+    static final String MSG_NO_CARD_ID = "Please enter a card ID";
 
     private final DatabaseConnection database;
 
@@ -69,6 +77,26 @@ public class SqliteFillUpRepository implements FillUpRepository {
             }
         } catch (SQLException e) {
             throw new DatabaseException("Could not load fill-ups for card " + cardID, e);
+        }
+    }
+
+    @Override
+    public List<FillUp> findByCard(String cardID) {
+        if (cardID == null || cardID.isBlank()) {
+            throw new IllegalArgumentException(MSG_NO_CARD_ID);
+        }
+        try (Connection connection = database.open();
+             PreparedStatement select = connection.prepareStatement(FIND_BY_CARD)) {
+            select.setString(1, cardID.strip());
+            List<FillUp> history = new ArrayList<>();
+            try (ResultSet row = select.executeQuery()) {
+                while (row.next()) {
+                    history.add(toFillUp(row));
+                }
+            }
+            return history;
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not load the history of card " + cardID, e);
         }
     }
 

@@ -59,6 +59,10 @@ CREATE TABLE fill_up (
   FOREIGN KEY (worker_id)  REFERENCES staff(staff_id)
 );
 
+-- Card history search (US5) looks fill-ups up by card, newest first. This index lets
+-- SQLite jump straight to one card's rows instead of reading the whole table (NFR2: under 3 s).
+CREATE INDEX fill_up_by_card ON fill_up (card_id, date_time);
+
 -- A supervisor override of the weekly limit, saved with its fill-up (US4).
 CREATE TABLE override (
   override_id   INTEGER PRIMARY KEY,
