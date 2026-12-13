@@ -1,0 +1,37 @@
+# Builds BanZu and runs all the JUnit tests (US16).
+# Runs on every push and on every pull request into main.
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      # Same Java as the project (pom.xml says 17).
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # No screen on the GitHub machine, so run Swing in headless mode.
+      - name: Build and run tests
+        run: mvn -B test -Djava.awt.headless=true
+
+      # Keep the test reports so we can open them if something fails.
+      - name: Save test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: target/surefire-reports/
