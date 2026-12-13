@@ -75,9 +75,10 @@ class OverrideServiceTest {
 
     private class FakeOverrides implements OverrideRepository {
         @Override
-        public int save(int fillUpId, SupervisorOverride override) {
-            overrides.put(fillUpId, override);
-            return overrides.size();
+        public int saveWithFillUp(FillUp fillUp, SupervisorOverride override) {
+            fillUps.add(fillUp);
+            overrides.put(fillUps.size(), override);
+            return fillUps.size(); // IDs 1, 2, 3...
         }
 
         @Override
@@ -106,7 +107,7 @@ class OverrideServiceTest {
 
         Clock clock = Clock.fixed(NOW.atZone(BAGHDAD).toInstant(), BAGHDAD);
         WeeklyCheckService weeklyCheck = new WeeklyCheckService(new FakeCards(), new FakeFillUps(), new NoFlags(), clock);
-        service = new OverrideService(staff, weeklyCheck, new FakeFillUps(), new FakeOverrides(), clock);
+        service = new OverrideService(staff, weeklyCheck, new FakeOverrides(), clock);
     }
 
     /** A second fill-up for the same card, made now. */
@@ -122,6 +123,7 @@ class OverrideServiceTest {
         FillUp saved = service.saveFillUp(secondFillUp(7_500, 10.0), approved);
 
         assertEquals(2, fillUps.size());
+        assertEquals(2, saved.getFillUpId());
         SupervisorOverride stored = overrides.get(saved.getFillUpId());
         assertEquals(CARD_ID, stored.cardID());
         assertEquals(SUPERVISOR_ID, stored.supervisorId());

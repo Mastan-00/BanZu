@@ -1,5 +1,6 @@
 package banzu.data;
 
+import banzu.model.FillUp;
 import banzu.model.SupervisorOverride;
 import java.util.Optional;
 
@@ -10,13 +11,14 @@ import java.util.Optional;
 public interface OverrideRepository {
 
     /**
-     * Stores one override, linked to the fill-up it allowed.
+     * Stores the fill-up and its override together. Either both are saved or neither,
+     * so we never end up with a second fill-up that has no override behind it.
      *
-     * @param fillUpId the fill-up that was saved because of this override
+     * @param fillUp   the new fill-up, already passed validate()
      * @param override who approved it, why and when
-     * @return the new override_id the database gave it
+     * @return the new fill_up_id the database gave the fill-up
      */
-    int save(int fillUpId, SupervisorOverride override);
+    int saveWithFillUp(FillUp fillUp, SupervisorOverride override);
 
     /**
      * Finds the override behind a fill-up, if there was one.

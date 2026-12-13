@@ -1,11 +1,11 @@
 package banzu.data;
 
+import banzu.model.FillUp;
 import banzu.model.SupervisorOverride;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.Optional;
 
 /**
@@ -30,20 +30,20 @@ public class SqliteOverrideRepository implements OverrideRepository {
     }
 
     @Override
-    public int save(int fillUpId, SupervisorOverride override) {
-        try (Connection connection = database.open();
-             PreparedStatement insert = connection.prepareStatement(INSERT, Statement.RETURN_GENERATED_KEYS)) {
-            insert.setInt(1, fillUpId);
-            insert.setInt(2, override.supervisorId());
-            insert.setString(3, override.reason());
-            insert.setString(4, DatabaseConnection.toText(override.dateTime()));
-            insert.executeUpdate();
-            try (ResultSet keys = insert.getGeneratedKeys()) {
-                keys.next();
-                return keys.getInt(1);
+    public int saveWithFillUp(FillUp fillUp, SupervisorOverride override) {
+        try (Connection connection = database.open()) {
+            connection.setAutoCommit(false); // one transaction: both rows or neither
+            try {
+                int fillUpId = SqliteFillUpRepository.insert(connection, fillUp);
+                insertOverride(connection, fillUpId, override);
+                connection.commit();
+                return fillUpId;
+            } catch (SQLException e) {
+                connection.rollback(); // something failed, so undo both rows
+                throw e;
             }
         } catch (SQLException e) {
-            throw new DatabaseException("Could not save override for fill-up " + fillUpId, e);
+            throw new DatabaseException("Could not save override for card " + override.cardID(), e);
         }
     }
 
@@ -61,6 +61,18 @@ public class SqliteOverrideRepository implements OverrideRepository {
             }
         } catch (SQLException e) {
             throw new DatabaseException("Could not load override for fill-up " + fillUpId, e);
+        }
+    }
+
+    /** Inserts the override row, on the same connection as its fill-up. */
+    private static void insertOverride(Connection connection, int fillUpId, SupervisorOverride override)
+            throws SQLException {
+        try (PreparedStatement insert = connection.prepareStatement(INSERT)) {
+            insert.setInt(1, fillUpId);
+            insert.setInt(2, override.supervisorId());
+            insert.setString(3, override.reason());
+            insert.setString(4, DatabaseConnection.toText(override.dateTime()));
+            insert.executeUpdate();
         }
     }
 }

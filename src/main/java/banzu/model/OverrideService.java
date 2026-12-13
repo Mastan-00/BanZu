@@ -1,6 +1,5 @@
 package banzu.model;
 
-import banzu.data.FillUpRepository;
 import banzu.data.OverrideRepository;
 import banzu.data.StaffRepository;
 import java.time.Clock;
@@ -11,7 +10,7 @@ import java.time.LocalDateTime;
  *
  * <p>Two steps, like the sequence diagram. First approve() checks the supervisor's
  * PIN and the reason. Then, once the worker types the amount, saveFillUp() saves
- * the fill-up and the override together. If any check fails, nothing is saved.</p>
+ * the fill-up and the override in one transaction. If any check fails, nothing is saved.</p>
  *
  * <p>We never set the card to OVERRIDDEN in the card table. "Overridden" is worked
  * out from the override table, the same way "used this week" comes from fill-ups.</p>
@@ -25,7 +24,6 @@ public class OverrideService {
 
     private final StaffRepository staff;
     private final WeeklyCheckService weeklyCheck;
-    private final FillUpRepository fillUps;
     private final OverrideRepository overrides;
     private final Clock clock; // tests pass a fixed clock
 
@@ -34,12 +32,11 @@ public class OverrideService {
      *
      * @param staff       where supervisors are looked up
      * @param weeklyCheck the once-a-week rule, to make sure the card really was refused
-     * @param fillUps     where fill-ups are saved
-     * @param overrides   where overrides are saved
+     * @param overrides   where fill-ups with an override are saved
      */
     public OverrideService(StaffRepository staff, WeeklyCheckService weeklyCheck,
-                           FillUpRepository fillUps, OverrideRepository overrides) {
-        this(staff, weeklyCheck, fillUps, overrides, Clock.systemDefaultZone());
+                           OverrideRepository overrides) {
+        this(staff, weeklyCheck, overrides, Clock.systemDefaultZone());
     }
 
     /**
@@ -47,15 +44,13 @@ public class OverrideService {
      *
      * @param staff       where supervisors are looked up
      * @param weeklyCheck the once-a-week rule
-     * @param fillUps     where fill-ups are saved
-     * @param overrides   where overrides are saved
+     * @param overrides   where fill-ups with an override are saved
      * @param clock       what "now" is
      */
     public OverrideService(StaffRepository staff, WeeklyCheckService weeklyCheck,
-                           FillUpRepository fillUps, OverrideRepository overrides, Clock clock) {
+                           OverrideRepository overrides, Clock clock) {
         this.staff = staff;
         this.weeklyCheck = weeklyCheck;
-        this.fillUps = fillUps;
         this.overrides = overrides;
         this.clock = clock;
     }
@@ -81,21 +76,26 @@ public class OverrideService {
     }
 
     /**
-     * Step 2: the worker typed the amount. Saves the fill-up, then the override linked to it.
+     * Step 2: the worker typed the amount. Saves the fill-up and the override together,
+     * so a database problem can't leave a second fill-up without its override.
      *
      * @param fillUp   the new fill-up, not saved yet
      * @param override what approve() gave back
-     * @return the saved fill-up, with its new ID
+     * @return a saved copy of the fill-up, with its new ID
      * @throws IllegalArgumentException if the fill-up breaks the 30,000 IQD / 40 L limits
-     * @throws IllegalStateException if the override is for a different card
+     * @throws IllegalStateException if the override is for a different card, or the fill-up is already saved
      */
     public FillUp saveFillUp(FillUp fillUp, SupervisorOverride override) {
         if (!override.cardID().equals(fillUp.getCardID())) {
             throw new IllegalStateException(String.format(MSG_WRONG_CARD, override.cardID(), fillUp.getCardID()));
         }
-        fillUp.save(fillUps); // checks the limits first, so a bad amount saves nothing
-        overrides.save(fillUp.getFillUpId(), override);
-        return fillUp;
+        if (fillUp.isSaved()) {
+            throw new IllegalStateException("Fill-up " + fillUp.getFillUpId() + " is already saved.");
+        }
+        fillUp.validate(); // a bad amount stops here, before anything is saved
+        int fillUpId = overrides.saveWithFillUp(fillUp, override);
+        return new FillUp(fillUpId, fillUp.getCardID(), fillUp.getStationId(), fillUp.getWorkerId(),
+                fillUp.getDateTime(), fillUp.getAmountIqd(), fillUp.getLitres());
     }
 
     /** An override only makes sense for a good card that was already used this week. */
