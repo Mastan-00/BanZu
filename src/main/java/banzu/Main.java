@@ -16,6 +16,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Path;
 import java.time.Clock;
 import javax.swing.JFrame;
 
@@ -38,6 +39,8 @@ public final class Main {
      * @param args not used
      */
     public static void main(String[] args) {
+        // First run on a new laptop: make banzu.db from the scripts in the db folder.
+        new DatabaseConnection().setUpIfEmpty(Path.of("db", "schema.sql"), Path.of("db", "sample_data.sql"));
         new Main().loginView.setVisible(true);
     }
 

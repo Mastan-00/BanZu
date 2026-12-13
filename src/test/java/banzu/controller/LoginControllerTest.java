@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import banzu.data.DatabaseException;
 import banzu.model.FakeStaffRepository;
 import banzu.model.PinHasher;
+import banzu.model.Staff;
 import banzu.model.StaffService;
 import banzu.model.StationWorker;
 import banzu.model.Supervisor;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,5 +84,19 @@ class LoginControllerTest {
         assertEquals(StaffService.ACCESS_DENIED, controller.login(role, typedId, pin));
         assertFalse(controller.isWorkerLoggedIn());
         assertThrows(IllegalStateException.class, () -> controller.getStaffId());
+    }
+
+    // If the database can't be read, the window shows a message instead of doing nothing.
+    @Test
+    void databaseProblemShowsMessage() {
+        FakeStaffRepository broken = new FakeStaffRepository() {
+            @Override
+            public Optional<Staff> findById(int staffId) {
+                throw new DatabaseException("no such table: staff", null);
+            }
+        };
+        LoginController brokenLogin = new LoginController(new StaffService(broken));
+        assertNotEquals("", brokenLogin.login("WORKER", "4", ""));
+        assertFalse(brokenLogin.isWorkerLoggedIn());
     }
 }
