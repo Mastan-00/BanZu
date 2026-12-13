@@ -1,6 +1,7 @@
 package banzu.data;
 
 import banzu.model.FillUp;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,4 +29,13 @@ public interface FillUpRepository {
      * @return the latest fill-up, or empty if the card was never used
      */
     Optional<FillUp> findLastForCard(String cardID);
+
+    /**
+     * Finds every fill-up of one card, newest first, for the card history screen (US5).
+     *
+     * @param cardID the card, e.g. "C0000001"
+     * @return all its fill-ups; an empty list (never null) if the card was never used
+     * @throws IllegalArgumentException if the card ID is empty
+     */
+    List<FillUp> findByCard(String cardID);
 }
