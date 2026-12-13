@@ -37,8 +37,24 @@ public class SqliteFillUpRepository implements FillUpRepository {
 
     @Override
     public int save(FillUp fillUp) {
-        try (Connection connection = database.open();
-             PreparedStatement insert = connection.prepareStatement(INSERT, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection connection = database.open()) {
+            return insert(connection, fillUp);
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not save fill-up for card " + fillUp.getCardID(), e);
+        }
+    }
+
+    /**
+     * Inserts one fill-up on a connection we're handed. SqliteOverrideRepository uses this
+     * so the fill-up and its override go in the same transaction.
+     *
+     * @param connection an open connection (the caller closes it)
+     * @param fillUp     a fill-up that already passed validate()
+     * @return the new fill_up_id
+     * @throws SQLException if the insert fails
+     */
+    static int insert(Connection connection, FillUp fillUp) throws SQLException {
+        try (PreparedStatement insert = connection.prepareStatement(INSERT, Statement.RETURN_GENERATED_KEYS)) {
             // "?" placeholders, never string gluing, so a card ID can't sneak in SQL.
             insert.setString(1, fillUp.getCardID());
             insert.setInt(2, fillUp.getStationId());
@@ -48,8 +64,6 @@ public class SqliteFillUpRepository implements FillUpRepository {
             insert.setDouble(6, fillUp.getLitres());
             insert.executeUpdate();
             return newId(insert);
-        } catch (SQLException e) {
-            throw new DatabaseException("Could not save fill-up for card " + fillUp.getCardID(), e);
         }
     }
 
@@ -87,7 +101,7 @@ public class SqliteFillUpRepository implements FillUpRepository {
     }
 
     /** The database picks the fill_up_id itself, so we read it back after the insert. */
-    private int newId(PreparedStatement insert) throws SQLException {
+    private static int newId(PreparedStatement insert) throws SQLException {
         try (ResultSet keys = insert.getGeneratedKeys()) {
             keys.next();
             return keys.getInt(1);
