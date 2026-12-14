@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import banzu.data.CardRepository;
 import banzu.data.FillUpRepository;
+import banzu.data.OverrideRepository;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,32 +23,39 @@ class CardHistoryServiceTest {
 
     private final Map<String, FuelCard> cards = new HashMap<>();
     private final Map<String, List<FillUp>> histories = new HashMap<>();
+    private final Map<Integer, SupervisorOverride> overrides = new HashMap<>();
     private final List<String> searchedCardIDs = new ArrayList<>();
     private CardHistoryService service;
 
     @BeforeEach
     void setUp() {
-        service = new CardHistoryService(new FakeCards(), new FakeFillUps());
+        service = new CardHistoryService(new FakeCards(), new FakeFillUps(), new FakeOverrides());
     }
 
     @Test
     void knownCardHistory() {
         FuelCard card = new FuelCard("C0000001");
-        FillUp fillUp = new FillUp("C0000001", 1, 2,
+        FillUp fillUp = new FillUp(41, "C0000001", 1, 2,
                 LocalDateTime.of(2026, 12, 14, 10, 30), 10_000, 10.0);
+        FillUp overriddenFillUp = new FillUp(42, "C0000001", 1, 2,
+                LocalDateTime.of(2026, 12, 14, 11, 30), 12_000, 12.0);
+        SupervisorOverride override = new SupervisorOverride("C0000001", 3, "Emergency",
+                LocalDateTime.of(2026, 12, 14, 11, 25));
         cards.put(card.getCardID(), card);
-        histories.put(card.getCardID(), List.of(fillUp));
+        histories.put(card.getCardID(), List.of(fillUp, overriddenFillUp));
+        overrides.put(overriddenFillUp.getFillUpId(), override);
 
-        Optional<List<FillUp>> result = service.findHistory("  c0000001 ");
+        Optional<List<CardHistoryEntry>> result = service.findHistory("  c0000001 ");
 
         assertTrue(result.isPresent());
-        assertEquals(List.of(fillUp), result.orElseThrow());
+        assertEquals(List.of(new CardHistoryEntry(fillUp, false),
+                new CardHistoryEntry(overriddenFillUp, true)), result.orElseThrow());
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
     @Test
     void unknownCardWithoutSearchingFillUps() {
-        Optional<List<FillUp>> result = service.findHistory("C9999999");
+        Optional<List<CardHistoryEntry>> result = service.findHistory("C9999999");
 
         assertTrue(result.isEmpty());
         assertTrue(searchedCardIDs.isEmpty());
@@ -57,7 +65,7 @@ class CardHistoryServiceTest {
     void KnownCardWithNoFillUps() {
         cards.put("C0000001", new FuelCard("C0000001"));
 
-        Optional<List<FillUp>> result = service.findHistory("C0000001");
+        Optional<List<CardHistoryEntry>> result = service.findHistory("C0000001");
 
         assertTrue(result.isPresent());
         assertTrue(result.orElseThrow().isEmpty());
@@ -68,6 +76,24 @@ class CardHistoryServiceTest {
     void rejectsBlankCard() {
         assertThrows(IllegalArgumentException.class, () -> service.findHistory("  "));
         assertTrue(searchedCardIDs.isEmpty());
+    }
+
+    /**
+     * Tests if the returned history list is immutable, 
+     * so the caller cannot add or remove entries.
+     */
+    @Test
+    void historyIsImmutable() {
+        String cardID = "C0000001";
+        FillUp fillUp = new FillUp(41, cardID, 1, 2,
+                LocalDateTime.of(2026, 12, 14, 10, 30), 10_000, 10.0);
+        cards.put(cardID, new FuelCard(cardID));
+        histories.put(cardID, List.of(fillUp));
+
+        List<CardHistoryEntry> history = service.findHistory(cardID).orElseThrow();
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> history.add(new CardHistoryEntry(fillUp, false)));
     }
 
     /**
@@ -106,6 +132,18 @@ class CardHistoryServiceTest {
         public List<FillUp> findByCard(String cardID) {
             searchedCardIDs.add(cardID);
             return histories.getOrDefault(cardID, List.of());
+        }
+    }
+
+    private class FakeOverrides implements OverrideRepository {
+        @Override
+        public int saveWithFillUp(FillUp fillUp, SupervisorOverride override) {
+            throw new UnsupportedOperationException("Card history searches do not save overrides.");
+        }
+
+        @Override
+        public Optional<SupervisorOverride> findByFillUp(int fillUpId) {
+            return Optional.ofNullable(overrides.get(fillUpId));
         }
     }
 }
