@@ -16,9 +16,10 @@ import java.awt.Color;
 
 public class CitizenDisplay extends JFrame {
 
-    private static final int WINDOW_WIDTH = 420;
-    private static final int WINDOW_HEIGHT = 260;
-    private static final int MESSAGE_FONT_SIZE = 28;
+    private static final int WINDOW_WIDTH = 520;
+    private static final int WINDOW_HEIGHT = 420;
+    private static final int MESSAGE_FONT_SIZE = 30;
+    private static final int ICON_SIZE = 110;
     private static final int MARGIN = 16;
 
     static String messageFor(ScanResult result) {
@@ -30,7 +31,8 @@ public class CitizenDisplay extends JFrame {
     }
 
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
-    private final JPanel colourBox = new JPanel(new BorderLayout());
+    private final JLabel iconLabel = new JLabel("", JLabel.CENTER);
+    private final JPanel page = new JPanel(new BorderLayout());
 
 
     /**
@@ -42,40 +44,45 @@ public class CitizenDisplay extends JFrame {
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
-        // The whole box changes colour, so the citizen can tell the result from a distance.
-        colourBox.putClientProperty("FlatLaf.style", "arc: 20");
-        colourBox.add(messageLabel, BorderLayout.CENTER);
-        JPanel page = new JPanel(new BorderLayout());
-        page.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        page.add(colourBox, BorderLayout.CENTER);
+        messageLabel.setForeground(Color.WHITE);
+        // The whole window changes colour, so the citizen can tell the result from a distance.
+        JPanel middle = new JPanel(new BorderLayout(0, MARGIN));
+        middle.setOpaque(false);
+        middle.setBorder(new EmptyBorder(0, 0, MARGIN * 2, 0));
+        middle.add(iconLabel, BorderLayout.CENTER);
+        middle.add(messageLabel, BorderLayout.SOUTH);
+        JLabel footer = new JLabel("BanZu  ·  Digital fuel card", Theme.logo(20), JLabel.CENTER);
+        footer.setForeground(new Color(255, 255, 255, 200));
+        footer.setIconTextGap(8);
+        page.setBorder(new EmptyBorder(MARGIN * 2, MARGIN, MARGIN, MARGIN));
+        page.add(middle, BorderLayout.CENTER);
+        page.add(footer, BorderLayout.SOUTH);
         setContentPane(page);
-        show("Please tap your card", Theme.INFO_SOFT, Theme.NAVY);
-        Theme.addHeader(this, "Welcome", null);
+        Theme.useLogoAsWindowIcon(this);
+        show("Please tap your card", Theme.Tone.WAITING);
 
     }
 
     /**
      * Displays the message for a card scan.
-     * 
+     *
      * @param result the scan result to display
      */
 
     public void print(ScanResult result) {
         String msg = messageFor(result);
         switch (result.status()) {
-            case ALLOWED -> show(msg, Theme.OK_COLOUR, Color.WHITE);
-            case INACTIVE, UNKNOWN -> show(msg, Theme.REFUSED_COLOUR, Color.WHITE);
-            case ALREADY_USED -> show(msg, Theme.WARNING_SOFT, Theme.WARNING_COLOUR);
+            case ALLOWED -> show(msg, Theme.Tone.OK);
+            case INACTIVE, UNKNOWN -> show(msg, Theme.Tone.REFUSED);
+            case ALREADY_USED -> show(msg, Theme.Tone.WARNING);
         }
     }
 
-    /** Fills the big box with a colour and puts the message in it. */
-    private void show(String msg, Color background, Color text) {
-        colourBox.setBackground(background);
-        messageLabel.setForeground(text);
+    /** Fills the window with the tone's colour and shows its icon and the message in white. */
+    private void show(String msg, Theme.Tone tone) {
+        page.setBackground(tone.strong());
+        iconLabel.setIcon(Theme.icon(tone.iconName(), ICON_SIZE, Color.WHITE));
         messageLabel.setText("<html><center>" + msg.replace("\n", "<br>") + "</center></html>");
+        page.repaint();
     }
-
-
-    
 }

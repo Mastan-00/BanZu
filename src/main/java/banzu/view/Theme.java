@@ -2,20 +2,29 @@ package banzu.view;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.formdev.flatlaf.extras.FlatSVGUtils;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Cursor;
 import java.awt.Insets;
 import java.awt.Window;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.RootPaneContainer;
+import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
@@ -66,7 +75,7 @@ public final class Theme {
 
     private static final int CORNER = 10;
     private static final int CARD_CORNER = 16;
-    private static final int HEADER_HEIGHT = 64;
+    private static final int HEADER_HEIGHT = 68;
     private static final int HEADER_PAD = 18;
     private static final Color HEADER_SUBTITLE = new Color(0xA9BCD6);
     private static final Color HINT_COLOUR = new Color(0x57606A);
@@ -107,6 +116,14 @@ public final class Theme {
         UIManager.put("List.selectionBackground", INFO_SOFT);
         UIManager.put("List.selectionForeground", Color.BLACK);
         UIManager.put("ScrollBar.showButtons", false);
+        // On Windows FlatLaf draws the title bar itself, so make it the same navy as our header.
+        UIManager.put("TitlePane.background", NAVY);
+        UIManager.put("TitlePane.inactiveBackground", NAVY);
+        UIManager.put("TitlePane.foreground", Color.WHITE);
+        UIManager.put("TitlePane.inactiveForeground", HEADER_SUBTITLE);
+        UIManager.put("TitlePane.embeddedForeground", Color.WHITE);
+        UIManager.put("TitlePane.buttonHoverBackground", new Color(0x1C3A63));
+        UIManager.put("TitlePane.closeHoverBackground", REFUSED_COLOUR);
         return true;
     }
 
@@ -125,6 +142,7 @@ public final class Theme {
         page.add(header(title, subtitle), BorderLayout.NORTH);
         page.add(body, BorderLayout.CENTER);
         window.setContentPane(page);
+        useLogoAsWindowIcon(window);
         if (window.getHeight() > 0) {
             window.setSize(window.getWidth(), window.getHeight() + HEADER_HEIGHT);
         }
@@ -151,11 +169,18 @@ public final class Theme {
         text.add(brand);
         text.add(name);
 
+        JPanel left = new JPanel();
+        left.setOpaque(false);
+        left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
+        left.add(new JLabel(logo(40)));
+        left.add(Box.createHorizontalStrut(12));
+        left.add(text);
+
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(NAVY);
         bar.setBorder(new EmptyBorder(8, HEADER_PAD, 8, HEADER_PAD));
         bar.setPreferredSize(new Dimension(0, HEADER_HEIGHT));
-        bar.add(text, BorderLayout.WEST);
+        bar.add(left, BorderLayout.WEST);
         if (subtitle != null && !subtitle.isBlank()) {
             JLabel sub = new JLabel(subtitle);
             sub.setForeground(HEADER_SUBTITLE);
@@ -225,5 +250,181 @@ public final class Theme {
         label.setForeground(HINT_COLOUR);
         label.setFont(label.getFont().deriveFont(12f));
         return label;
+    }
+
+    /** The four looks a result can have: waiting, allowed, already used, refused. */
+    public enum Tone {
+        /** Nothing scanned yet. */
+        WAITING("nfc", NAVY, INFO_SOFT),
+        /** Card allowed or fill-up saved. */
+        OK("circle-check", OK_COLOUR, OK_SOFT),
+        /** Already used this week, a supervisor can still override. */
+        WARNING("clock-pause", WARNING_COLOUR, WARNING_SOFT),
+        /** Card refused or something went wrong. */
+        REFUSED("circle-x", REFUSED_COLOUR, REFUSED_SOFT);
+
+        private final String iconName;
+        private final Color strong;
+        private final Color soft;
+
+        Tone(String iconName, Color strong, Color soft) {
+            this.iconName = iconName;
+            this.strong = strong;
+            this.soft = soft;
+        }
+
+        /** @return the icon file name, without .svg */
+        public String iconName() {
+            return iconName;
+        }
+
+        /** @return the strong colour, for text and icons */
+        public Color strong() {
+            return strong;
+        }
+
+        /** @return the soft colour, for the box behind */
+        public Color soft() {
+            return soft;
+        }
+    }
+
+    /**
+     * One of the icons in src/main/resources/banzu/icons, in one colour.
+     * The icons are from Tabler Icons (MIT licence).
+     *
+     * @param name   file name without .svg, e.g. "user"
+     * @param size   width and height in pixels
+     * @param colour the colour to draw it in
+     * @return the icon
+     */
+    public static Icon icon(String name, int size, Color colour) {
+        FlatSVGIcon icon = new FlatSVGIcon("banzu/icons/" + name + ".svg", size, size);
+        icon.setColorFilter(new FlatSVGIcon.ColorFilter(c -> colour));
+        return icon;
+    }
+
+    /**
+     * The BanZu logo: a white fuel pump on an orange rounded square.
+     *
+     * @param size width and height in pixels
+     * @return the logo
+     */
+    public static Icon logo(int size) {
+        return new FlatSVGIcon("banzu/icons/logo.svg", size, size);
+    }
+
+    /**
+     * Shows the BanZu logo in the task bar and title bar instead of the Java cup.
+     *
+     * @param window any window
+     */
+    public static void useLogoAsWindowIcon(Window window) {
+        window.setIconImages(FlatSVGUtils.createWindowIconImages("/banzu/icons/logo.svg"));
+    }
+
+    /**
+     * A big button that looks like a card: coloured icon, a title and one line under it.
+     * Used for the supervisor's dashboard.
+     *
+     * @param iconName    icon file name
+     * @param colour      icon colour
+     * @param title       bold text
+     * @param description grey text under it
+     * @return the button
+     */
+    public static JButton tile(String iconName, Color colour, String title, String description) {
+        JButton tile = new JButton();
+        tile.setLayout(new BorderLayout(14, 0));
+        tile.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 16; background: #FFFFFF; borderColor: #E1E6EE; hoverBackground: #F5F8FF;"
+                        + " pressedBackground: #E7F0FF; focusedBorderColor: #1F6FEB; margin: 14,16,14,16");
+        tile.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        tile.getAccessibleContext().setAccessibleName(title);
+
+        JLabel badge = new IconBadge(icon(iconName, 22, colour), soften(colour));
+        JLabel name = new JLabel(title);
+        name.setFont(name.getFont().deriveFont(Font.BOLD, 15f));
+        JPanel text = new JPanel();
+        text.setOpaque(false);
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        text.add(name);
+        text.add(Box.createVerticalStrut(2));
+        text.add(hint(description));
+        // Text sits on the left, centred top to bottom.
+        JPanel middle = new JPanel(new java.awt.GridBagLayout());
+        middle.setOpaque(false);
+        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.weightx = 1;
+        middle.add(text, c);
+
+        tile.add(badge, BorderLayout.WEST);
+        tile.add(middle, BorderLayout.CENTER);
+        tile.add(new JLabel(icon("arrow-right", 18, HINT_COLOUR)), BorderLayout.EAST);
+        return tile;
+    }
+
+    /**
+     * A round badge with someone's first letter, like the avatar in most apps.
+     *
+     * @param name the person's name
+     * @param size diameter in pixels
+     * @return the badge
+     */
+    public static JLabel avatar(String name, int size) {
+        String letter = name == null || name.isBlank() ? "?" : name.strip().substring(0, 1).toUpperCase();
+        JLabel avatar = new JLabel(letter, SwingConstants.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(BRAND);
+                g2.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        avatar.setForeground(Color.WHITE);
+        avatar.setFont(avatar.getFont().deriveFont(Font.BOLD, size / 2.4f));
+        Dimension d = new Dimension(size, size);
+        avatar.setPreferredSize(d);
+        avatar.setMinimumSize(d);
+        avatar.setMaximumSize(d);
+        return avatar;
+    }
+
+    /** A very light version of a colour, for the circle behind an icon. */
+    private static Color soften(Color c) {
+        final double keep = 0.14;
+        return new Color(
+                (int) (255 - (255 - c.getRed()) * keep),
+                (int) (255 - (255 - c.getGreen()) * keep),
+                (int) (255 - (255 - c.getBlue()) * keep));
+    }
+
+    /** An icon sitting on a soft coloured circle. */
+    private static final class IconBadge extends JLabel {
+        private static final int SIZE = 44;
+        private final Color circle;
+
+        IconBadge(Icon icon, Color circle) {
+            super(icon, SwingConstants.CENTER);
+            this.circle = circle;
+            Dimension d = new Dimension(SIZE, SIZE);
+            setPreferredSize(d);
+            setMinimumSize(d);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(circle);
+            int y = (getHeight() - SIZE) / 2;
+            g2.fillRoundRect(0, y, SIZE, SIZE, 14, 14);
+            g2.dispose();
+            super.paintComponent(g);
+        }
     }
 }
