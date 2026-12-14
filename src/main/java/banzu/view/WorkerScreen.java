@@ -115,6 +115,9 @@ public class WorkerScreen extends JFrame {
     }
 
     private void openOverrideDialog() {
+        if (override == null) {
+            return; // nothing to open if setOverride() was never called
+        }
         String cardId = scanner.currentCardID();
         new OverrideDialog(this, override, cardId).setVisible(true); // waits until closed
         // Another card may have been tapped while the dialog was open.
