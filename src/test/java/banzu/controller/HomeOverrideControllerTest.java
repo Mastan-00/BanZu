@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -60,6 +61,19 @@ class HomeOverrideControllerTest {
     @Test
     void typedCardIdIsTrimmedAndUpperCased() {
         assertEquals(Optional.of(CARD), controller.cardIdFrom("  c0000003 "));
+    }
+
+    // A tapped card goes through the same tidy-up as a typed one.
+    @ParameterizedTest(name = "chip {0} -> {1}")
+    @CsvSource({
+        "AA969032, C0000010",   // white demo card
+        "6570d33e, C0000060",   // blue tag, lower case from the Arduino
+        "DEADBEEF, DEADBEEF",   // unknown chip keeps its UID
+    })
+    void tappedCardGivesItsCardId(String chipUid, String cardId) {
+        String tapped = new DemoCardList().toCardID(chipUid);
+
+        assertEquals(Optional.of(cardId), controller.cardIdFrom(tapped));
     }
 
     // Guideline test, empty input: pressing Cancel or OK on an empty box asks for nothing more.
