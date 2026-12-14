@@ -2,6 +2,7 @@ package banzu;
 
 import banzu.controller.BlockCardController;
 import banzu.controller.DemoCardList;
+import banzu.controller.HomeOverrideController;
 import banzu.controller.LoginController;
 import banzu.controller.OverrideController;
 import banzu.controller.RFIDScanner;
@@ -28,6 +29,7 @@ import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
 import banzu.view.CitizenDisplay;
+import banzu.view.HomeOverride;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.InputStream;
@@ -124,13 +126,16 @@ public final class Main {
      */
     private void openSupervisorHome() {
         SupervisorHomeController controller = new SupervisorHomeController();
-        // TODO S4.1: plug in the OverrideDialog under Choice.OVERRIDE.
         controller.plugIn(Choice.BLOCK_CARD, this::openBlockCard);
         // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
         // TODO S4.3: plug in the report screen under Choice.REPORTS.
         controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
                 new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
+        OverrideController override = new OverrideController(newOverrideService(), STATION_ID,
+                login.getStaffId(), Clock.systemDefaultZone());
+        controller.plugIn(Choice.OVERRIDE, () ->
+                new HomeOverride(home, new HomeOverrideController(override), override).start());
         logOutWhenClosed(home);
         home.setVisible(true);
     }
@@ -152,6 +157,14 @@ public final class Main {
         JOptionPane.showMessageDialog(null, "The admin screen isn't ready yet. It's still being built.",
                 "BanZu - Admin", JOptionPane.INFORMATION_MESSAGE);
         logOutAndShowLogin();
+    }
+
+    /** Builds the override service the supervisor home uses, on the same database as everything else. */
+    private OverrideService newOverrideService() {
+        WeeklyCheckService weeklyCheck = new WeeklyCheckService(new SqliteCardRepository(database),
+                new SqliteFillUpRepository(database), new SqliteFlagRepository(database));
+        return new OverrideService(new SqliteStaffRepository(database), weeklyCheck,
+                new SqliteOverrideRepository(database));
     }
 
     /** Logs the person out as soon as their window closes, so the next person has to log in. */
