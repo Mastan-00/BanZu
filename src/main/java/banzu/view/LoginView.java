@@ -1,6 +1,7 @@
 package banzu.view;
 
 import banzu.controller.LoginController;
+import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -19,7 +20,7 @@ public class LoginView extends JFrame {
 
     private static final int WINDOW_WIDTH = 420;
     private static final int WINDOW_HEIGHT = 240;
-    private static final int ROWS = 5;
+    private static final int ROWS = 4;
     private static final int COLUMNS = 2;
     private static final int GAP = 8;
     private static final int MARGIN = 16;
@@ -57,7 +58,6 @@ public class LoginView extends JFrame {
 
     private JPanel buildForm() {
         JPanel form = new JPanel(new GridLayout(ROWS, COLUMNS, GAP, GAP));
-        form.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
         JButton loginButton = new JButton("Log in");
         loginButton.addActionListener(e -> login());
         roleBox.addActionListener(e -> updatePinBox());
@@ -69,8 +69,13 @@ public class LoginView extends JFrame {
         form.add(pinField);
         form.add(new JLabel());
         form.add(loginButton);
-        form.add(messageLabel);
-        return form;
+        // The message gets its own line under the form. In the grid it only had half the width,
+        // so longer messages like "Can't reach the database. Please tell an admin." were cut off.
+        JPanel window = new JPanel(new BorderLayout(GAP, GAP));
+        window.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
+        window.add(form, BorderLayout.CENTER);
+        window.add(messageLabel, BorderLayout.SOUTH);
+        return window;
     }
 
     /** Workers don't have a PIN, so we only switch the PIN box on for supervisors and admins. */
