@@ -18,13 +18,16 @@ import banzu.data.SqliteCardRepository;
 import banzu.data.SqliteFillUpRepository;
 import banzu.data.SqliteFlagRepository;
 import banzu.data.SqliteOverrideRepository;
+import banzu.data.SqliteReportRepository;
 import banzu.data.SqliteStaffRepository;
 import banzu.model.BlockCardService;
 import banzu.model.OverrideService;
+import banzu.model.ReportService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
 import banzu.view.BlockCardDialog;
 import banzu.view.LoginView;
+import banzu.view.ReportScreen;
 import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.Theme;
@@ -131,7 +134,7 @@ public final class Main {
         SupervisorHomeController controller = new SupervisorHomeController();
         controller.plugIn(Choice.BLOCK_CARD, this::openBlockCard);
         // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
-        // TODO S4.3: plug in the report screen under Choice.REPORTS.
+        controller.plugIn(Choice.REPORTS, this::openReports);
         controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
                 new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
@@ -144,6 +147,14 @@ public final class Main {
                         Main::listenForTaps).start());
         logOutWhenClosed(home);
         home.setVisible(true);
+    }
+
+    /**
+     * Opens the supervisor's reports (S4.3, US7, US13). Only the supervisor home has this
+     * button, so it can only be reached after a supervisor PIN login.
+     */
+    private void openReports() {
+        new ReportScreen(new ReportService(new SqliteReportRepository(database))).setVisible(true);
     }
 
     /** Opens the Block / unblock card window for the supervisor who is logged in. */

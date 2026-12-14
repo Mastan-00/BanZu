@@ -84,7 +84,7 @@ public class ReportScreen extends JFrame {
         dayButton.addActionListener(e -> showDay());
         JButton monthButton = Theme.primary(new JButton("Show month"));
         monthButton.addActionListener(e -> showMonth());
-        JButton exportButton = new JButton("Export CSV");
+        JButton exportButton = new JButton("Export CSV", Theme.icon("file-export", 16, Theme.NAVY));
         exportButton.addActionListener(e -> exportCsv());
 
         // Two rows, so every button fits: the day reports on top, the month report below.
@@ -100,6 +100,7 @@ public class ReportScreen extends JFrame {
         monthRow.add(monthButton);
         monthRow.add(exportButton);
         JPanel controls = new JPanel(new GridLayout(2, 1));
+        controls.setBorder(new javax.swing.border.EmptyBorder(8, 8, 4, 8));
         controls.add(dayRow);
         controls.add(monthRow);
         return controls;

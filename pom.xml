@@ -37,6 +37,12 @@
       <artifactId>flatlaf</artifactId>
       <version>3.5.4</version>
     </dependency>
+    <!-- Lets FlatLaf draw the SVG icons in src/main/resources/banzu/icons. -->
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf-extras</artifactId>
+      <version>3.5.4</version>
+    </dependency>
   </dependencies>
 
   <build>
