@@ -3,6 +3,7 @@ package banzu.controller;
 import banzu.data.DatabaseException;
 import banzu.model.Unit;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -27,9 +28,10 @@ public class HomeOverrideController {
      * Makes the controller.
      *
      * @param override approves the override and saves the fill-up
+     * @throws NullPointerException if override is null, so a wiring mistake in Main shows up straight away
      */
     public HomeOverrideController(OverrideController override) {
-        this.override = override;
+        this.override = Objects.requireNonNull(override, "override");
     }
 
     /**
