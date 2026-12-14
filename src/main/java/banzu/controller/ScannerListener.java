@@ -1,7 +1,12 @@
 package banzu.controller;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -9,13 +14,16 @@ import java.util.regex.Pattern;
  * worker screen doesn't freeze while it waits for a tap. Each UID is
  * turned into a card ID and passed to the scanner, which checks it and
  * sends G or R back.
+ * Other screens, like Block / unblock card, can use it just to get the
+ * card ID of each tap.
  */
 public class ScannerListener implements AutoCloseable {
 
     // An RC522 UID is 4, 7 or 10 bytes, so 8 to 20 hex characters.
     private static final Pattern UID = Pattern.compile("[0-9A-Fa-f]{8,20}");
 
-    private final RFIDScanner scanner;
+    private final LineSource lines;
+    private final Consumer<String> whereCardsGo;
     private final CardLookup cards;
     private final AutoCloseable port;
     private volatile boolean running;
@@ -30,7 +38,27 @@ public class ScannerListener implements AutoCloseable {
      * @param port    the USB port, closed when we stop
      */
     public ScannerListener(RFIDScanner scanner, CardLookup cards, AutoCloseable port) {
-        this.scanner = scanner;
+        this(scanner::readCardID, scanner::handleCard, cards, port);
+    }
+
+    /**
+     * Makes a listener that only passes on the card ID of each tap. No G or R is sent,
+     * so the LED stays off. Used by supervisor windows that need a card ID.
+     *
+     * @param input        what the Arduino sends
+     * @param cards        turns chip UIDs into card IDs
+     * @param port         the USB port, closed when we stop
+     * @param whereCardsGo gets the card ID of every tap, on the listener thread
+     */
+    public ScannerListener(InputStream input, CardLookup cards, AutoCloseable port,
+            Consumer<String> whereCardsGo) {
+        this(linesFrom(input), whereCardsGo, cards, port);
+    }
+
+    private ScannerListener(LineSource lines, Consumer<String> whereCardsGo, CardLookup cards,
+            AutoCloseable port) {
+        this.lines = lines;
+        this.whereCardsGo = Objects.requireNonNull(whereCardsGo, "whereCardsGo");
         this.cards = cards;
         this.port = port;
     }
@@ -65,10 +93,10 @@ public class ScannerListener implements AutoCloseable {
     public void listen() {
         running = true;
         try {
-            String uid = scanner.readCardID();
+            String uid = lines.next();
             while (running && uid != null) {
                 handleLine(uid);
-                uid = scanner.readCardID();
+                uid = lines.next();
             }
         } catch (IOException e) {
             if (running) {
@@ -105,10 +133,29 @@ public class ScannerListener implements AutoCloseable {
             return; // noise, e.g. while the Arduino restarts
         }
         try {
-            scanner.handleCard(cards.toCardID(uid));
+            whereCardsGo.accept(cards.toCardID(uid));
         } catch (RuntimeException e) {
             // One bad tap (like a database error) shouldn't stop the scanner.
             System.err.println("Could not check card " + uid + ": " + e.getMessage());
         }
+    }
+
+    /** Reads one line at a time and skips blank ones, like RFIDScanner.readCardID(). */
+    private static LineSource linesFrom(InputStream input) {
+        BufferedReader reader =
+                new BufferedReader(new InputStreamReader(input, StandardCharsets.US_ASCII));
+        return () -> {
+            String line = reader.readLine();
+            while (line != null && line.isBlank()) {
+                line = reader.readLine();
+            }
+            return line == null ? null : line.trim();
+        };
+    }
+
+    /** Where the UID lines come from. Returns null when the Arduino stops sending. */
+    @FunctionalInterface
+    private interface LineSource {
+        String next() throws IOException;
     }
 }

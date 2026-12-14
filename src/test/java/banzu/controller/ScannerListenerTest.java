@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -243,6 +244,69 @@ class ScannerListenerTest {
         ScannerListener listener = listener("");
 
         assertThrows(NullPointerException.class, () -> listener.whenLinkLost(null));
+    }
+
+    // ----- Supervisor windows only want the card ID of each tap -----
+
+    private ScannerListener idOnlyListener(String lines, List<String> tapped) {
+        InputStream input = new ByteArrayInputStream(lines.getBytes(StandardCharsets.US_ASCII));
+        return new ScannerListener(input, new DemoCardList(), () -> portClosed = true, tapped::add);
+    }
+
+    @ParameterizedTest(name = "chip {0} -> {1}")
+    @CsvSource({
+        "AA969032, C0000010",   // white card
+        "6570d33e, C0000060",   // blue tag, lower case
+        "DEADBEEF, DEADBEEF",   // unknown chip keeps its UID
+    })
+    void passesOnTheCardIDOfEachTap(String uid, String cardID) {
+        List<String> tapped = new ArrayList<>();
+
+        idOnlyListener(uid + "\r\n", tapped).listen();
+
+        assertEquals(List.of(cardID), tapped);
+    }
+
+    @Test
+    void idOnlyListenerSkipsNoiseAndBlankLines() {
+        List<String> tapped = new ArrayList<>();
+
+        idOnlyListener("\r\nhello\r\n\r\nAA969032\r\n", tapped).listen();
+
+        assertEquals(List.of("C0000010"), tapped);
+    }
+
+    @Test
+    void idOnlyListenerClosesThePort() throws Exception {
+        idOnlyListener("", new ArrayList<>()).close();
+
+        assertTrue(portClosed);
+    }
+
+    @Test
+    void idOnlyListenerNeedsSomewhereToSendCards() {
+        InputStream input = InputStream.nullInputStream();
+
+        assertThrows(NullPointerException.class,
+                () -> new ScannerListener(input, new DemoCardList(), () -> { }, null));
+    }
+
+    @Test
+    void idOnlyListenerReadsOnABackgroundThread() throws Exception {
+        PipedOutputStream arduino = new PipedOutputStream();
+        List<String> tapped = new CopyOnWriteArrayList<>();
+        ScannerListener listener = new ScannerListener(
+                new PipedInputStream(arduino), new DemoCardList(), arduino::close, tapped::add);
+
+        listener.start();
+        arduino.write("6570D33E\r\n".getBytes(StandardCharsets.US_ASCII));
+        arduino.flush();
+        waitFor(() -> tapped.size() == 1);
+        listener.close();
+        waitFor(() -> !listener.isRunning());
+
+        assertEquals(List.of("C0000060"), tapped);
+        assertFalse(listener.isRunning());
     }
 
     private static void waitFor(BooleanSupplier done) throws InterruptedException {
