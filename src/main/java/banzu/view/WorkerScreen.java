@@ -27,6 +27,10 @@ public class WorkerScreen extends JFrame {
     private static final Color OK_COLOUR = new Color(0, 130, 0);
     private static final Color REFUSED_COLOUR = new Color(190, 0, 0);
 
+    /** Shown when no scanner is plugged in, or it was unplugged (US1 criterion 3). */
+    public static final String MSG_NO_SCANNER =
+            "Scanner not connected.\nType the card ID and press Check card.";
+
     private final transient RFIDScanner scanner;
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
     private final JTextField amountField = new JTextField(FIELD_COLUMNS);
@@ -112,6 +116,14 @@ public class WorkerScreen extends JFrame {
             return;
         }
         scanner.handleCard(cardID);
+    }
+
+    /**
+     * Tells the worker the scanner is missing, so they type card IDs instead.
+     * Safe to call from any thread: the scanner's thread calls it when the cable comes out.
+     */
+    public void showScannerMissing() {
+        SwingUtilities.invokeLater(() -> showError(MSG_NO_SCANNER));
     }
 
     private void showError(String msg) {
