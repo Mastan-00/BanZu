@@ -4,6 +4,7 @@ import banzu.controller.BlockCardController;
 import banzu.controller.DemoCardList;
 import banzu.controller.LoginController;
 import banzu.controller.RFIDScanner;
+import banzu.controller.ReviewFlaggedController;
 import banzu.controller.ScannerListener;
 import banzu.controller.SupervisorHomeController;
 import banzu.controller.SupervisorHomeController.Choice;
@@ -20,6 +21,7 @@ import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
 import banzu.view.BlockCardDialog;
 import banzu.view.LoginView;
+import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
 import banzu.view.CitizenDisplay;
@@ -119,6 +121,8 @@ public final class Main {
         controller.plugIn(Choice.BLOCK_CARD, this::openBlockCard);
         // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
         // TODO S4.3: plug in the report screen under Choice.REPORTS.
+        controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
+                new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
         logOutWhenClosed(home);
         home.setVisible(true);

@@ -23,7 +23,9 @@ public class SupervisorHomeController {
         /** Look up a card's past fill-ups (S4.2). */
         CARD_HISTORY("Card history"),
         /** Daily and monthly reports (S4.3). */
-        REPORTS("Reports");
+        REPORTS("Reports"),
+        /** Check blocked cards someone tried to use, and set them back to blocked. */
+        REVIEW_FLAGGED("Review flagged cards");
 
         private final String label;
 
