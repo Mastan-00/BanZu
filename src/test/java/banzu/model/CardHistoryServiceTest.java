@@ -11,10 +11,14 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Checks card history searches without relying on the database. 
  * If the card ID is empty, the service throws an exception instead of searching.
@@ -32,9 +36,10 @@ class CardHistoryServiceTest {
         service = new CardHistoryService(new FakeCards(), new FakeFillUps(), new FakeOverrides());
     }
 
-    @Test
-    void knownCardHistory() {
-        FuelCard card = new FuelCard("C0000001", CardState.OVERRIDDEN);
+    @ParameterizedTest
+    @EnumSource(CardState.class)
+    void knownCardHistory(CardState cardState) {
+        FuelCard card = new FuelCard("C0000001", cardState);
         FillUp fillUp = new FillUp(41, "C0000001", 1, 2,
                 LocalDateTime.of(2026, 12, 14, 10, 30), 10_000, 10.0);
         FillUp overriddenFillUp = new FillUp(42, "C0000001", 1, 2,
@@ -49,43 +54,69 @@ class CardHistoryServiceTest {
 
         assertTrue(result.isPresent());
         assertEquals(card, result.orElseThrow().card());
-        assertEquals(CardState.OVERRIDDEN, result.orElseThrow().card().getState());
+        assertEquals(cardState, result.orElseThrow().card().getState());
         assertEquals(List.of(new CardHistoryEntry(fillUp, false),
                 new CardHistoryEntry(overriddenFillUp, true)), result.orElseThrow().fillUps());
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
-    @Test
-    void unknownCardWithoutSearchingFillUps() {
-        Optional<CardHistoryResult> result = service.findHistory("C9999999");
+    @ParameterizedTest
+    @ValueSource(strings = {"C9999999", "C0000000", "c9999999"})
+    void unknownCardWithoutSearchingFillUps(String cardID) {
+        Optional<CardHistoryResult> result = service.findHistory(cardID);
 
         assertTrue(result.isEmpty());
         assertTrue(searchedCardIDs.isEmpty());
     }
     
-    @Test
-    void KnownCardWithNoFillUps() {
+    @ParameterizedTest
+    @ValueSource(strings = {"C0000001", " c0000001 "})
+    void knownCardWithNoFillUps(String cardID) {
         cards.put("C0000001", new FuelCard("C0000001"));
 
-        Optional<CardHistoryResult> result = service.findHistory("C0000001");
+        Optional<CardHistoryResult> result = service.findHistory(cardID);
 
         assertTrue(result.isPresent());
         assertTrue(result.orElseThrow().fillUps().isEmpty());
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
-    @Test
-    void rejectsBlankCard() {
-        assertThrows(IllegalArgumentException.class, () -> service.findHistory("  "));
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t"})
+    void rejectsInvalidCardID(String cardID) {
+        assertThrows(IllegalArgumentException.class, () -> service.findHistory(cardID));
         assertTrue(searchedCardIDs.isEmpty());
     }
 
     /**
-     * Tests if the returned history list is immutable, 
-     * so the caller cannot add or remove entries.
+     * Checks that the card ID is normalized to uppercase and trimmed of whitespace
+     * before searching for the card and its fill-ups.
      */
-    @Test
-    void historyIsImmutable() {
+    @ParameterizedTest
+    @ValueSource(strings = {"i0000001", " i0000001 "})
+    void normalizesCardIDIndependentOfDefaultLocale(String cardID) {
+        Locale originalLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            cards.put("I0000001", new FuelCard("I0000001"));
+
+            Optional<CardHistoryResult> result = service.findHistory(cardID);
+
+            assertTrue(result.isPresent());
+            assertEquals(List.of("I0000001"), searchedCardIDs);
+        } finally {
+            Locale.setDefault(originalLocale);
+        }
+    }
+
+    /**
+     * Checks that the history returned by findHistory() is immutable.
+     * so that callers cannot modify the service's internal state.
+     */
+    @ParameterizedTest
+    @EnumSource(HistoryMutation.class)
+    void historyIsImmutable(HistoryMutation mutation) {
         String cardID = "C0000001";
         FillUp fillUp = new FillUp(41, cardID, 1, 2,
                 LocalDateTime.of(2026, 12, 14, 10, 30), 10_000, 10.0);
@@ -94,8 +125,7 @@ class CardHistoryServiceTest {
 
         List<CardHistoryEntry> history = service.findHistory(cardID).orElseThrow().fillUps();
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> history.add(new CardHistoryEntry(fillUp, false)));
+        assertThrows(UnsupportedOperationException.class, () -> mutation.apply(history, fillUp));
     }
 
     /**
@@ -137,6 +167,9 @@ class CardHistoryServiceTest {
         }
     }
 
+    /**
+     * FakeOverrides gets supervisor overrides from the test's in-memory override map.
+     */
     private class FakeOverrides implements OverrideRepository {
         @Override
         public int saveWithFillUp(FillUp fillUp, SupervisorOverride override) {
@@ -147,5 +180,25 @@ class CardHistoryServiceTest {
         public Optional<SupervisorOverride> findByFillUp(int fillUpId) {
             return Optional.ofNullable(overrides.get(fillUpId));
         }
+    }
+
+    /**
+     * Mutations that can be applied to a card's fill-up history to check that the history is immutable.
+     */
+    private enum HistoryMutation {
+        ADD {
+            @Override
+            void apply(List<CardHistoryEntry> history, FillUp fillUp) {
+                history.add(new CardHistoryEntry(fillUp, false));
+            }
+        },
+        CLEAR {
+            @Override
+            void apply(List<CardHistoryEntry> history, FillUp fillUp) {
+                history.clear();
+            }
+        };
+
+        abstract void apply(List<CardHistoryEntry> history, FillUp fillUp);
     }
 }

@@ -5,6 +5,7 @@ import banzu.data.FillUpRepository;
 import banzu.data.OverrideRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -44,7 +45,7 @@ public class CardHistoryService {
             throw new IllegalArgumentException(MSG_NO_CARD_ID);
         }
 
-        String formattedCardID = cardID.strip().toUpperCase();
+        String formattedCardID = cardID.strip().toUpperCase(Locale.ROOT);
         Optional<FuelCard> card = cards.findById(formattedCardID);
         if (card.isEmpty()) {
             return Optional.empty();
