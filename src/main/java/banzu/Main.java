@@ -2,6 +2,7 @@ package banzu;
 
 import banzu.controller.AdminScreenController;
 import banzu.controller.BlockCardController;
+import banzu.controller.CardHistoryController;
 import banzu.controller.DemoCardList;
 import banzu.controller.HomeOverrideController;
 import banzu.controller.LoginController;
@@ -22,12 +23,14 @@ import banzu.data.SqliteOverrideRepository;
 import banzu.data.SqliteReportRepository;
 import banzu.data.SqliteStaffRepository;
 import banzu.model.BlockCardService;
+import banzu.model.CardHistoryService;
 import banzu.model.OverrideService;
 import banzu.model.ReportService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
 import banzu.view.AdminScreen;
 import banzu.view.BlockCardDialog;
+import banzu.view.CardHistoryScreen;
 import banzu.view.LoginView;
 import banzu.view.ReportScreen;
 import banzu.view.ReviewFlaggedScreen;
@@ -134,7 +137,7 @@ public final class Main {
     private void openSupervisorHome() {
         SupervisorHomeController controller = new SupervisorHomeController();
         controller.plugIn(Choice.BLOCK_CARD, this::openBlockCard);
-        // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
+        controller.plugIn(Choice.CARD_HISTORY, this::openCardHistory);
         controller.plugIn(Choice.REPORTS, this::openReports);
         controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
                 new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
@@ -156,6 +159,22 @@ public final class Main {
      */
     private void openReports() {
         new ReportScreen(new ReportService(new SqliteReportRepository(database))).setVisible(true);
+    }
+
+    /**
+     * Opens the card history screen (S4.2, US5). Only the supervisor home has this button,
+     * so it can only be reached after a supervisor PIN login. A tapped card is searched straight away.
+     */
+    private void openCardHistory() {
+        CardHistoryService service = new CardHistoryService(new SqliteCardRepository(database),
+                new SqliteFillUpRepository(database), new SqliteOverrideRepository(database));
+        CardHistoryScreen screen = new CardHistoryScreen(new CardHistoryController(service));
+        Optional<ScannerListener> listener = listenForTaps(screen::cardTapped);
+        if (listener.isEmpty()) {
+            screen.showScannerMissing();
+        }
+        stopListeningWhenClosed(screen, listener);
+        screen.setVisible(true);
     }
 
     /** Opens the Block / unblock card window for the supervisor who is logged in. */
