@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +33,10 @@ class SqliteReportRepositoryTest {
     private static final Path SCHEMA = Path.of("db", "schema.sql");
     private static final Path SAMPLE_DATA = Path.of("db", "sample_data.sql");
     private static final LocalDate QUIET_DAY = LocalDate.of(2020, 1, 6);
+    private static final YearMonth QUIET_MONTH = YearMonth.from(QUIET_DAY);
     private static final int STATION = 1;
     private static final int OTHER_STATION = 2;
+    private static final int STATION_COUNT = 5;   // the sample data has 5 stations
     private static final String CARD = "C0000050"; // a sample card with no fill-ups of its own
     private static final int WORKER = 4;
     private static final int SUPERVISOR = 2;
@@ -120,6 +123,30 @@ class SqliteReportRepositoryTest {
         flags.save(new Flag("C0000020", STATION, WORKER, QUIET_DAY.plusDays(1).atStartOfDay(), "DEACTIVATED"));
 
         assertTrue(reports.findDailySummary(STATION, QUIET_DAY).isEmpty());
+    }
+
+    // ----- Monthly government report (US7) -----
+
+    @Test
+    void monthlyReportHasEveryStationEvenWithNoFillUps() throws SQLException {
+        addFillUp(STATION, QUIET_DAY.atTime(LocalTime.NOON), NO_SCAN_TIME);
+
+        List<Report.StationTotal> totals = reports.findMonthlyTotals(QUIET_MONTH);
+
+        assertEquals(STATION_COUNT, totals.size());
+        assertEquals(new Report.StationTotal(OTHER_STATION, "Test Station 2", 0, 0), totals.get(OTHER_STATION - 1));
+    }
+
+    // Guideline test, boundary: the first second of the next month isn't counted.
+    @Test
+    void monthlyTotalsAddUpOnlyThatMonth() throws SQLException {
+        addFillUp(STATION, QUIET_MONTH.atDay(1).atStartOfDay(), NO_SCAN_TIME);
+        addFillUp(STATION, QUIET_MONTH.atEndOfMonth().atTime(LocalTime.MAX.withNano(0)), NO_SCAN_TIME);
+        addFillUp(STATION, QUIET_MONTH.plusMonths(1).atDay(1).atStartOfDay(), NO_SCAN_TIME);
+
+        Report.StationTotal first = reports.findMonthlyTotals(QUIET_MONTH).get(0);
+
+        assertEquals(new Report.StationTotal(STATION, "Test Station 1", 2 * LITRES, 2L * AMOUNT_IQD), first);
     }
 
     /** Adds a fill-up straight into the table, so the test can set a scan time (the app doesn't measure it yet). */

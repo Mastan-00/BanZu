@@ -36,6 +36,15 @@ public class SqliteReportRepository implements ReportRepository {
             + "COALESCE(AVG(scan_ms), 0) AS average_scan_ms "
             + "FROM fill_up WHERE station_id = ? AND date_time >= ? AND date_time < ?";
 
+    // The month check sits in the JOIN, not in WHERE, so the LEFT JOIN keeps stations
+    // with no fill-ups that month. Their sums become 0 and every station gets a line.
+    private static final String MONTHLY_TOTALS =
+            "SELECT s.station_id, s.name, COALESCE(SUM(f.litres), 0) AS total_litres, "
+            + "COALESCE(SUM(f.amount_iqd), 0) AS total_iqd "
+            + "FROM station s LEFT JOIN fill_up f "
+            + "ON f.station_id = s.station_id AND f.date_time >= ? AND f.date_time < ? "
+            + "GROUP BY s.station_id, s.name ORDER BY s.station_id";
+
     private static final int FIRST_PARAMETER = 1; // JDBC counts the ? marks from 1
 
     private final DatabaseConnection database;
@@ -86,7 +95,20 @@ public class SqliteReportRepository implements ReportRepository {
 
     @Override
     public List<Report.StationTotal> findMonthlyTotals(YearMonth month) {
-        throw new UnsupportedOperationException("The monthly report isn't built yet");
+        try (Connection connection = database.open();
+             PreparedStatement select = connection.prepareStatement(MONTHLY_TOTALS)) {
+            setRange(select, FIRST_PARAMETER, month.atDay(1).atStartOfDay(),
+                    month.plusMonths(1).atDay(1).atStartOfDay());
+            try (ResultSet rows = select.executeQuery()) {
+                List<Report.StationTotal> totals = new ArrayList<>();
+                while (rows.next()) {
+                    totals.add(toStationTotal(rows));
+                }
+                return totals;
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not load the monthly report for " + month, e);
+        }
     }
 
     /** Fills in "station = ? AND time >= ? AND time < ?" for one whole day. Returns the next ? number. */
@@ -109,5 +131,11 @@ public class SqliteReportRepository implements ReportRepository {
         return new Report.SummaryLine(DatabaseConnection.toDateTime(row.getString("time")),
                 row.getString("card_id"), row.getInt("worker_id"),
                 row.getString("kind"), row.getString("reason"));
+    }
+
+    /** Turns one row of the monthly query into a station's line. IQD is read as a long, see StationTotal. */
+    private static Report.StationTotal toStationTotal(ResultSet row) throws SQLException {
+        return new Report.StationTotal(row.getInt("station_id"), row.getString("name"),
+                row.getDouble("total_litres"), row.getLong("total_iqd"));
     }
 }
