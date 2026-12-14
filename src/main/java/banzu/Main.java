@@ -99,9 +99,7 @@ public final class Main {
                 fromArduino, toArduino);
         WorkerScreen screen = new WorkerScreen(scanner, citizenDisplay::print);
         citizenDisplay.setVisible(true);
-        OverrideService overrides = new OverrideService(new SqliteStaffRepository(database),
-                weeklyCheck, new SqliteOverrideRepository(database));
-        screen.setOverride(new OverrideController(overrides, STATION_ID, workerId,
+        screen.setOverride(new OverrideController(newOverrideService(weeklyCheck), STATION_ID, workerId,
                 Clock.systemDefaultZone()));
         Optional<ScannerListener> listener =
                 usb.map(port -> new ScannerListener(scanner, new DemoCardList(), port));
@@ -134,7 +132,9 @@ public final class Main {
         controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
                 new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
-        OverrideController override = new OverrideController(newOverrideService(), STATION_ID,
+        WeeklyCheckService weeklyCheck = new WeeklyCheckService(new SqliteCardRepository(database),
+                new SqliteFillUpRepository(database), new SqliteFlagRepository(database));
+        OverrideController override = new OverrideController(newOverrideService(weeklyCheck), STATION_ID,
                 login.getStaffId(), Clock.systemDefaultZone());
         controller.plugIn(Choice.OVERRIDE, () ->
                 new HomeOverride(home, new HomeOverrideController(override), override,
@@ -190,10 +190,11 @@ public final class Main {
         logOutAndShowLogin();
     }
 
-    /** Builds the override service the supervisor home uses, on the same database as everything else. */
-    private OverrideService newOverrideService() {
-        WeeklyCheckService weeklyCheck = new WeeklyCheckService(new SqliteCardRepository(database),
-                new SqliteFillUpRepository(database), new SqliteFlagRepository(database));
+    /**
+     * Builds the override service. The worker screen and the supervisor home both use this,
+     * so there's one place to change if OverrideService changes.
+     */
+    private OverrideService newOverrideService(WeeklyCheckService weeklyCheck) {
         return new OverrideService(new SqliteStaffRepository(database), weeklyCheck,
                 new SqliteOverrideRepository(database));
     }

@@ -3,6 +3,7 @@ package banzu.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import banzu.data.DatabaseException;
@@ -139,5 +140,11 @@ class HomeOverrideControllerTest {
         approveCard();
         controller.cancel();
         assertFalse(controller.isApproved(CARD));
+    }
+
+    // Main must always pass the override controller in. Better to fail here than on the first click.
+    @Test
+    void missingOverrideControllerIsRefused() {
+        assertThrows(NullPointerException.class, () -> new HomeOverrideController(null));
     }
 }
