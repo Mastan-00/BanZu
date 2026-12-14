@@ -140,7 +140,8 @@ public final class Main {
         OverrideController override = new OverrideController(newOverrideService(weeklyCheck), STATION_ID,
                 login.getStaffId(), Clock.systemDefaultZone());
         controller.plugIn(Choice.OVERRIDE, () ->
-                new HomeOverride(home, new HomeOverrideController(override), override).start());
+                new HomeOverride(home, new HomeOverrideController(override), override,
+                        Main::listenForTaps).start());
         logOutWhenClosed(home);
         home.setVisible(true);
     }
