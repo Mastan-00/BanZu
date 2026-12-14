@@ -21,7 +21,8 @@ public class CitizenDisplay extends JFrame {
 
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
 
-    public CitizenDisplay(ScanResult result) {
+    public CitizenDisplay() {
+
         super("BanZu - Citizen Display");
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -29,7 +30,7 @@ public class CitizenDisplay extends JFrame {
         add(messageLabel, java.awt.BorderLayout.CENTER);
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
 
-        print(result);
+        //print(ScanResult result);
     }
 
     public void print(ScanResult result) {
