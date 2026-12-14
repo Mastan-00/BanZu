@@ -12,11 +12,13 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 /**
- * The window where a supervisor blocks or unblocks a card. They type the card ID
- * and a reason, then press Block or Unblock. BlockCardController does the checking.
+ * The window where a supervisor blocks or unblocks a card. They tap the card on the
+ * scanner (or type its ID) and a reason, then press Block or Unblock.
+ * BlockCardController does the checking.
  */
 public class BlockCardDialog extends JDialog {
 
@@ -44,9 +46,29 @@ public class BlockCardDialog extends JDialog {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
 
+    /**
+     * Puts a tapped card's ID in the box. The scanner calls this from its own thread,
+     * so the change is passed to the Swing thread.
+     *
+     * @param cardID the card ID from the scanner
+     */
+    public void cardTapped(String cardID) {
+        SwingUtilities.invokeLater(() -> {
+            String id = controller.cardIDFromTap(cardID);
+            cardField.setText(id);
+            showMessage(controller.scannedMessage(id), true);
+            reasonField.requestFocusInWindow(); // the reason is the next thing to fill in
+        });
+    }
+
+    /** Tells the supervisor there is no scanner, so they type the card ID. */
+    public void showScannerMissing() {
+        showMessage(controller.scannerMissingMessage(), false);
+    }
+
     private JPanel buildContent() {
         JPanel fields = new JPanel(new GridLayout(0, 1, GAP, GAP));
-        fields.add(new JLabel("Card ID"));
+        fields.add(new JLabel("Card ID (tap the card or type it)"));
         fields.add(cardField);
         fields.add(new JLabel("Reason (required)"));
         fields.add(reasonField);
@@ -73,11 +95,15 @@ public class BlockCardDialog extends JDialog {
     /** Runs Block or Unblock, shows the message, and clears the boxes if it worked. */
     private void show(BiFunction<String, String, Result> action) {
         Result result = action.apply(cardField.getText(), reasonField.getText());
-        messageLabel.setText(result.message());
-        messageLabel.setForeground(result.done() ? OK_COLOUR : Color.RED);
+        showMessage(result.message(), result.done());
         if (result.done()) {
             cardField.setText("");
             reasonField.setText("");
         }
+    }
+
+    private void showMessage(String message, boolean good) {
+        messageLabel.setText(message);
+        messageLabel.setForeground(good ? OK_COLOUR : Color.RED);
     }
 }

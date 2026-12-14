@@ -2,6 +2,7 @@ package banzu.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import banzu.controller.BlockCardController.Result;
@@ -21,6 +22,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Checks the messages the Block / unblock card screen shows. Runs without a screen. */
 class BlockCardControllerTest {
@@ -94,6 +97,45 @@ class BlockCardControllerTest {
         public void updateState(FuelCard card) {
             throw new AssertionError("Not used by blocks.");
         }
+    }
+
+    // ----- Tapping a card on the scanner fills in the card ID -----
+
+    @ParameterizedTest(name = "tap \"{0}\" -> {1}")
+    @CsvSource({
+        "C0000010, C0000010",
+        "c0000010, C0000010",       // capitals, like a typed ID
+        "' C0000060 ', C0000060",   // stray spaces from the serial line
+        "AA969032, AA969032",       // a chip we don't know keeps its UID
+    })
+    void tappedCardGoesInTheBoxTidied(String tapped, String expected) {
+        assertEquals(expected, controller.cardIDFromTap(tapped));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void emptyTapIsRefused(String tapped) {
+        assertThrows(IllegalArgumentException.class, () -> controller.cardIDFromTap(tapped));
+    }
+
+    @Test
+    void scannedMessageSaysWhatToDoNext() {
+        assertEquals("Card C0000010 scanned. Type the reason, then press Block or Unblock.",
+                controller.scannedMessage("C0000010"));
+    }
+
+    @Test
+    void tappedCardCanThenBeBlocked() {
+        String id = controller.cardIDFromTap(" c0000001 ");
+
+        assertTrue(controller.block(id, "Stolen").done());
+    }
+
+    @Test
+    void noScannerTellsTheSupervisorToType() {
+        assertEquals("Scanner not connected. Type the card ID instead.",
+                controller.scannerMissingMessage());
     }
 
     private class FakeBlocks implements CardBlockRepository {

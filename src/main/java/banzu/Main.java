@@ -28,6 +28,7 @@ import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
 import banzu.view.CitizenDisplay;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.InputStream;
@@ -35,6 +36,7 @@ import java.io.OutputStream;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 
@@ -139,7 +141,35 @@ public final class Main {
     private void openBlockCard() {
         BlockCardService service = new BlockCardService(
                 new SqliteCardRepository(database), new SqliteCardBlockRepository(database));
-        new BlockCardDialog(new BlockCardController(service, login.getStaffId())).setVisible(true);
+        BlockCardDialog dialog = new BlockCardDialog(new BlockCardController(service, login.getStaffId()));
+        Optional<ScannerListener> listener = listenForTaps(dialog::cardTapped);
+        if (listener.isEmpty()) {
+            dialog.showScannerMissing();
+        }
+        stopListeningWhenClosed(dialog, listener);
+        dialog.setVisible(true);
+    }
+
+    /**
+     * Opens the scanner for a supervisor window that needs a card ID. Each tap's card ID
+     * goes to whereCardsGo. Only one window can hold the USB port, so if it is busy or
+     * unplugged this gives back empty and the card ID gets typed instead.
+     */
+    private static Optional<ScannerListener> listenForTaps(Consumer<String> whereCardsGo) {
+        Optional<ScannerListener> listener = UsbPort.openArduino().map(port ->
+                new ScannerListener(port.input(), new DemoCardList(), port, whereCardsGo));
+        listener.ifPresent(ScannerListener::start);
+        return listener;
+    }
+
+    /** Lets go of the USB port when the window closes, so the next window can use it. */
+    private static void stopListeningWhenClosed(Window window, Optional<ScannerListener> listener) {
+        window.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                listener.ifPresent(Main::stopListening);
+            }
+        });
     }
 
     /**

@@ -3,6 +3,7 @@ package banzu.controller;
 import banzu.data.DatabaseException;
 import banzu.model.BlockCardService;
 import banzu.model.FuelCard;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
@@ -15,6 +16,8 @@ public class BlockCardController {
     static final String MSG_BLOCKED = "Card %s is now blocked.";
     static final String MSG_UNBLOCKED = "Card %s is unblocked and can fill up again.";
     static final String MSG_NOT_SAVED = "Could not save to the database. Nothing was changed.";
+    static final String MSG_SCANNED = "Card %s scanned. Type the reason, then press Block or Unblock.";
+    static final String MSG_NO_SCANNER = "Scanner not connected. Type the card ID instead.";
 
     /**
      * What happened after a button press.
@@ -71,5 +74,34 @@ public class BlockCardController {
         } catch (DatabaseException e) {
             return new Result(false, MSG_NOT_SAVED);
         }
+    }
+
+    /**
+     * Tidies the card ID from a tap so it can go in the card ID box.
+     *
+     * @param cardID the card ID the tap turned into, like c0000010
+     * @return the same ID trimmed and in capitals, like C0000010
+     * @throws IllegalArgumentException if the ID is empty
+     */
+    public String cardIDFromTap(String cardID) {
+        if (cardID == null || cardID.isBlank()) {
+            throw new IllegalArgumentException("A tapped card must have an ID.");
+        }
+        return cardID.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * The message to show after a tap, so the supervisor knows what to do next.
+     *
+     * @param cardID the card that was tapped
+     * @return the message
+     */
+    public String scannedMessage(String cardID) {
+        return String.format(MSG_SCANNED, cardID);
+    }
+
+    /** @return what to show when no scanner is plugged in, so the supervisor types the ID */
+    public String scannerMissingMessage() {
+        return MSG_NO_SCANNER;
     }
 }
