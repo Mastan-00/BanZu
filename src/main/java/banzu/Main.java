@@ -1,5 +1,6 @@
 package banzu;
 
+import banzu.controller.AdminScreenController;
 import banzu.controller.BlockCardController;
 import banzu.controller.DemoCardList;
 import banzu.controller.HomeOverrideController;
@@ -25,6 +26,7 @@ import banzu.model.OverrideService;
 import banzu.model.ReportService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
+import banzu.view.AdminScreen;
 import banzu.view.BlockCardDialog;
 import banzu.view.LoginView;
 import banzu.view.ReportScreen;
@@ -44,7 +46,6 @@ import java.time.Clock;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 
 /**
  * Where the app starts. It shows the login window first, then opens the right screen for
@@ -193,15 +194,14 @@ public final class Main {
     }
 
     /**
-     * Opens the admin screen. The real AdminScreen (S4.4) uses staffService, which already
-     * has the admin logged in. Until it's built we just say so and go back to the login.
+     * Opens the staff screen for the admin (S4.4, US8, US12). Only an admin who logged in
+     * with their PIN gets here, and staffService already knows who they are. Closing the
+     * screen logs them out, like the supervisor home.
      */
     private void openAdminScreen() {
-        // TODO S4.4: swap this message for the AdminScreen, built with staffService,
-        // and pass it to logOutWhenClosed like the supervisor home.
-        JOptionPane.showMessageDialog(null, "The admin screen isn't ready yet. It's still being built.",
-                "BanZu - Admin", JOptionPane.INFORMATION_MESSAGE);
-        logOutAndShowLogin();
+        AdminScreen screen = new AdminScreen(new AdminScreenController(staffService), login.getStaffName());
+        logOutWhenClosed(screen);
+        screen.setVisible(true);
     }
 
     /**
