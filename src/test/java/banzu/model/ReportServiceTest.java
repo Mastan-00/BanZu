@@ -30,7 +30,7 @@ class ReportServiceTest {
     // ----- Which station, day and month are allowed -----
 
     @ParameterizedTest(name = "station {0} is refused")
-    @ValueSource(ints = {0, 6, -1})
+    @ValueSource(ints = {ReportService.FIRST_STATION - 1, ReportService.LAST_STATION + 1, -1})
     void stationOutsideOneToFiveIsRefused(int station) {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.dailyMoney(station, TODAY));
@@ -38,7 +38,7 @@ class ReportServiceTest {
     }
 
     @ParameterizedTest(name = "station {0} is allowed")
-    @ValueSource(ints = {1, 5})
+    @ValueSource(ints = {ReportService.FIRST_STATION, ReportService.LAST_STATION})
     void firstAndLastStationAreAllowed(int station) {
         service.dailyMoney(station, TODAY);
         assertEquals(station, reports.askedStation);
@@ -87,7 +87,7 @@ class ReportServiceTest {
     @ValueSource(ints = {0, 1, 5})
     void csvHasEveryStationAndTheRightTotal(int stationsWithFuel) {
         // Every station with fuel sold 20 litres for 15,000 IQD; the others sold nothing.
-        for (int id = 1; id <= 5; id++) {
+        for (int id = ReportService.FIRST_STATION; id <= ReportService.LAST_STATION; id++) {
             boolean sold = id <= stationsWithFuel;
             reports.totals.add(new Report.StationTotal(id, "Test Station " + id,
                     sold ? 20 : 0, sold ? 15_000 : 0));
@@ -96,15 +96,29 @@ class ReportServiceTest {
         String[] lines = service.monthlyCsv(THIS_MONTH).split("\n");
 
         assertEquals(ReportService.CSV_HEADER, lines[0]);
-        assertEquals(7, lines.length); // header + 5 stations + TOTAL
+        assertEquals(ReportService.LAST_STATION + 2, lines.length); // header + every station + TOTAL
         assertEquals(String.format("TOTAL,,%d.00,%d", 20 * stationsWithFuel, 15_000 * stationsWithFuel),
-                lines[6]);
+                lines[lines.length - 1]);
     }
 
     @Test
     void csvLineShowsTheStationsNumbers() {
         reports.totals.add(new Report.StationTotal(2, "Test Station 2", 30.5, 22_875));
         assertTrue(service.monthlyCsv(THIS_MONTH).contains("\n2,Test Station 2,30.50,22875\n"));
+    }
+
+    @Test
+    void bigMonthTotalDoesNotTurnNegative() {
+        // Two stations together pass int's limit (2,147,483,647): the TOTAL must still be right.
+        reports.totals.add(new Report.StationTotal(1, "Test Station 1", 50_000, 1_500_000_000L));
+        reports.totals.add(new Report.StationTotal(2, "Test Station 2", 50_000, 1_500_000_000L));
+        assertTrue(service.monthlyCsv(THIS_MONTH).endsWith("TOTAL,,100000.00,3000000000\n"));
+    }
+
+    @Test
+    void missingStationNameLeavesTheColumnEmpty() {
+        reports.totals.add(new Report.StationTotal(3, null, 10, 7_500));
+        assertTrue(service.monthlyCsv(THIS_MONTH).contains("\n3,,10.00,7500\n"));
     }
 
     @Test
