@@ -4,6 +4,7 @@ import banzu.controller.DemoCardList;
 import banzu.controller.LoginController;
 import banzu.controller.OverrideController;
 import banzu.controller.RFIDScanner;
+import banzu.controller.ReviewFlaggedController;
 import banzu.controller.ScannerListener;
 import banzu.controller.SupervisorHomeController;
 import banzu.controller.UsbPort;
@@ -18,8 +19,10 @@ import banzu.model.OverrideService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
 import banzu.view.LoginView;
+import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
+import banzu.view.CitizenDisplay;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.InputStream;
@@ -44,7 +47,7 @@ public final class Main {
     private final StaffService staffService = new StaffService(new SqliteStaffRepository(database));
     private final LoginController login = new LoginController(staffService);
     private final LoginView loginView = new LoginView(login, this::openHomeScreen);
-
+    private final CitizenDisplay citizenDisplay = new CitizenDisplay();
     private Main() { }
 
     /**
@@ -85,7 +88,8 @@ public final class Main {
         OutputStream toArduino = usb.map(UsbPort::output).orElse(OutputStream.nullOutputStream());
         RFIDScanner scanner = new RFIDScanner(STATION_ID, workerId, weeklyCheck, controller,
                 fromArduino, toArduino);
-        WorkerScreen screen = new WorkerScreen(scanner);
+        WorkerScreen screen = new WorkerScreen(scanner, citizenDisplay::print);
+        citizenDisplay.setVisible(true);
         OverrideService overrides = new OverrideService(new SqliteStaffRepository(database),
                 weeklyCheck, new SqliteOverrideRepository(database));
         screen.setOverride(new OverrideController(overrides, STATION_ID, workerId,
@@ -102,6 +106,7 @@ public final class Main {
             @Override
             public void windowClosed(WindowEvent event) {
                 listener.ifPresent(Main::stopListening);
+                citizenDisplay.setVisible(false);
                 logOutAndShowLogin();
             }
         });
@@ -117,6 +122,8 @@ public final class Main {
         // TODO S4.1: plug in the OverrideDialog under Choice.OVERRIDE.
         // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
         // TODO S4.3: plug in the report screen under Choice.REPORTS.
+        controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
+                new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
         logOutWhenClosed(home);
         home.setVisible(true);

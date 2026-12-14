@@ -63,7 +63,7 @@ class SupervisorHomeControllerTest {
     // The buttons show up in this order on the screen.
     @Test
     void buttonsAreInTheRightOrder() {
-        assertEquals(List.of("Override", "Card history", "Reports"),
+        assertEquals(List.of("Override", "Card history", "Reports", "Review flagged cards"),
                 List.of(Choice.values()).stream().map(Choice::getLabel).toList());
     }
 }

@@ -17,7 +17,7 @@ import javax.swing.border.EmptyBorder;
 public class SupervisorHomeScreen extends JFrame {
 
     private static final int WINDOW_WIDTH = 360;
-    private static final int WINDOW_HEIGHT = 260;
+    private static final int WINDOW_HEIGHT = 310;
     private static final int GAP = 10;
     private static final int MARGIN = 16;
 

@@ -16,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -99,6 +100,29 @@ class SqliteRepositoryTest {
         // USED_THIS_WEEK is worked out from fill-ups, so the table refuses it.
         FuelCard used = new FuelCard("C0000010", CardState.USED_THIS_WEEK);
         assertThrows(DatabaseException.class, () -> cards.updateState(used));
+    }
+
+    // findByState: the sample data has one flagged card and three blocked ones.
+    @ParameterizedTest(name = "{0} cards are {1}")
+    @CsvSource({
+        "FLAGGED, C0000020",
+        "CANCELLED, C0000040",
+        "DEACTIVATED, C0000060 C0000080 C0000100"
+    })
+    void findByStateGivesTheRightCards(CardState state, String expectedIds) {
+        List<String> found = cards.findByState(state).stream().map(FuelCard::getCardID).toList();
+        assertEquals(List.of(expectedIds.split(" ")), found);
+    }
+
+    @Test
+    void reviewedCardLeavesTheFlaggedList() {
+        FuelCard card = cards.findById("C0000020").orElseThrow();
+        card.flagReviewed();
+
+        cards.updateState(card);
+
+        assertTrue(cards.findByState(CardState.FLAGGED).isEmpty());
+        assertEquals(CardState.DEACTIVATED, cards.findById("C0000020").orElseThrow().getState());
     }
 
     // ----- Fill-ups -----
