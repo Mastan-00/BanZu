@@ -114,6 +114,15 @@ class CardHistoryControllerTest {
         assertTrue(result.rows().isEmpty());
     }
 
+    // One fill-up says "1 fill-up.", not "1 fill-ups".
+    @Test
+    void oneFillUpUsesSingularWord() {
+        cards.put("C0000002", new FuelCard("C0000002", CardState.AVAILABLE));
+        histories.put("C0000002", List.of(new FillUp(2, "C0000002", 1, 4, MONDAY, 15_000, 20.0)));
+
+        assertEquals("1 fill-up.", controller.search("C0000002").message());
+    }
+
     // The screen gets a copy, so it can't change the history by mistake.
     @Test
     void rowsCannotBeChanged() {

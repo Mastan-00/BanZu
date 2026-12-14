@@ -20,6 +20,7 @@ public class CardHistoryController {
 
     static final String MSG_NO_CARD = "No card found";
     static final String MSG_NO_FILL_UPS = "This card has no fill-ups yet.";
+    static final String MSG_ONE_FOUND = "1 fill-up.";
     static final String MSG_FOUND = "%d fill-ups, newest first.";
     static final String MSG_NOT_LOADED = "Could not load the card history. Try again.";
     static final String MSG_NO_SCANNER = "Scanner not connected. Type the card ID instead.";
@@ -109,13 +110,21 @@ public class CardHistoryController {
     }
 
     private Result toResult(CardHistoryResult history) {
-        String status = String.format(STATUS, history.card().getCardID(), history.card().getState());
+        String status = String.format(Locale.ROOT, STATUS,
+                history.card().getCardID(), history.card().getState());
         List<Row> rows = new ArrayList<>();
         for (CardHistoryEntry entry : history.fillUps()) {
             rows.add(toRow(entry));
         }
-        String message = rows.isEmpty() ? MSG_NO_FILL_UPS : String.format(MSG_FOUND, rows.size());
-        return new Result(status, message, rows);
+        return new Result(status, countMessage(rows.size()), rows);
+    }
+
+    /** "1 fill-up." for one, so it never says "1 fill-ups". */
+    private static String countMessage(int count) {
+        if (count == 0) {
+            return MSG_NO_FILL_UPS;
+        }
+        return count == 1 ? MSG_ONE_FOUND : String.format(Locale.ROOT, MSG_FOUND, count);
     }
 
     private static Row toRow(CardHistoryEntry entry) {
