@@ -25,7 +25,7 @@ public class LoginView extends JFrame {
     private static final int MARGIN = 16;
 
     private final LoginController controller;
-    private final Runnable onWorkerLoggedIn;
+    private final Runnable onLoggedIn;
     private final JComboBox<String> roleBox = new JComboBox<>(LoginController.ROLES);
     private final JTextField idField = new JTextField();
     private final JPasswordField pinField = new JPasswordField();
@@ -35,12 +35,12 @@ public class LoginView extends JFrame {
      * Sets up the login window.
      *
      * @param controller checks what the person typed
-     * @param onWorkerLoggedIn runs after a worker logs in; Main uses it to open the scan screen
+     * @param onLoggedIn runs after anyone logs in; Main uses it to open the right screen for their role
      */
-    public LoginView(LoginController controller, Runnable onWorkerLoggedIn) {
+    public LoginView(LoginController controller, Runnable onLoggedIn) {
         super("BanZu - Login");
         this.controller = controller;
-        this.onWorkerLoggedIn = onWorkerLoggedIn;
+        this.onLoggedIn = onLoggedIn;
         setContentPane(buildForm());
         updatePinBox();
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -51,7 +51,7 @@ public class LoginView extends JFrame {
     public void showAgain() {
         idField.setText("");
         pinField.setText("");
-        messageLabel.setText("Logged out. Log in to scan again.");
+        messageLabel.setText("Logged out.");
         setVisible(true);
     }
 
@@ -85,11 +85,10 @@ public class LoginView extends JFrame {
         pinField.setText("");
         if (!problem.isEmpty()) {
             messageLabel.setText(problem);
-        } else if (controller.isWorkerLoggedIn()) {
-            setVisible(false);
-            onWorkerLoggedIn.run();
         } else {
-            messageLabel.setText("Logged in");
+            messageLabel.setText(" ");
+            setVisible(false);
+            onLoggedIn.run();
         }
     }
 
