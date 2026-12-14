@@ -36,16 +36,17 @@ public class CardHistoryService {
      * Searches a known card's fill-ups, newest first.
      *
      * @param cardID the card ID entered or scanned by the supervisor
-     * @return empty if the card does not exist, otherwise a list of fill-ups
+     * @return empty if the card does not exist, otherwise the card and its fill-ups
      * @throws IllegalArgumentException if the card ID is empty
      */
-    public Optional<List<CardHistoryEntry>> findHistory(String cardID) {
+    public Optional<CardHistoryResult> findHistory(String cardID) {
         if (cardID == null || cardID.isBlank()) {
             throw new IllegalArgumentException(MSG_NO_CARD_ID);
         }
 
         String formattedCardID = cardID.strip().toUpperCase();
-        if (cards.findById(formattedCardID).isEmpty()) {
+        Optional<FuelCard> card = cards.findById(formattedCardID);
+        if (card.isEmpty()) {
             return Optional.empty();
         }
 
@@ -54,6 +55,6 @@ public class CardHistoryService {
             boolean overridden = overrides.findByFillUp(fillUp.getFillUpId()).isPresent();
             history.add(new CardHistoryEntry(fillUp, overridden));
         }
-        return Optional.of(List.copyOf(history));
+        return Optional.of(new CardHistoryResult(card.orElseThrow(), history));
     }
 }

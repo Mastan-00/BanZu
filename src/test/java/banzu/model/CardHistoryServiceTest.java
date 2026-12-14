@@ -34,7 +34,7 @@ class CardHistoryServiceTest {
 
     @Test
     void knownCardHistory() {
-        FuelCard card = new FuelCard("C0000001");
+        FuelCard card = new FuelCard("C0000001", CardState.OVERRIDDEN);
         FillUp fillUp = new FillUp(41, "C0000001", 1, 2,
                 LocalDateTime.of(2026, 12, 14, 10, 30), 10_000, 10.0);
         FillUp overriddenFillUp = new FillUp(42, "C0000001", 1, 2,
@@ -45,17 +45,19 @@ class CardHistoryServiceTest {
         histories.put(card.getCardID(), List.of(fillUp, overriddenFillUp));
         overrides.put(overriddenFillUp.getFillUpId(), override);
 
-        Optional<List<CardHistoryEntry>> result = service.findHistory("  c0000001 ");
+        Optional<CardHistoryResult> result = service.findHistory("  c0000001 ");
 
         assertTrue(result.isPresent());
+        assertEquals(card, result.orElseThrow().card());
+        assertEquals(CardState.OVERRIDDEN, result.orElseThrow().card().getState());
         assertEquals(List.of(new CardHistoryEntry(fillUp, false),
-                new CardHistoryEntry(overriddenFillUp, true)), result.orElseThrow());
+                new CardHistoryEntry(overriddenFillUp, true)), result.orElseThrow().fillUps());
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
     @Test
     void unknownCardWithoutSearchingFillUps() {
-        Optional<List<CardHistoryEntry>> result = service.findHistory("C9999999");
+        Optional<CardHistoryResult> result = service.findHistory("C9999999");
 
         assertTrue(result.isEmpty());
         assertTrue(searchedCardIDs.isEmpty());
@@ -65,10 +67,10 @@ class CardHistoryServiceTest {
     void KnownCardWithNoFillUps() {
         cards.put("C0000001", new FuelCard("C0000001"));
 
-        Optional<List<CardHistoryEntry>> result = service.findHistory("C0000001");
+        Optional<CardHistoryResult> result = service.findHistory("C0000001");
 
         assertTrue(result.isPresent());
-        assertTrue(result.orElseThrow().isEmpty());
+        assertTrue(result.orElseThrow().fillUps().isEmpty());
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
@@ -90,7 +92,7 @@ class CardHistoryServiceTest {
         cards.put(cardID, new FuelCard(cardID));
         histories.put(cardID, List.of(fillUp));
 
-        List<CardHistoryEntry> history = service.findHistory(cardID).orElseThrow();
+        List<CardHistoryEntry> history = service.findHistory(cardID).orElseThrow().fillUps();
 
         assertThrows(UnsupportedOperationException.class,
                 () -> history.add(new CardHistoryEntry(fillUp, false)));
