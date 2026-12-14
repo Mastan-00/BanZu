@@ -1,6 +1,8 @@
 package banzu.data;
 
+import banzu.model.CardState;
 import banzu.model.FuelCard;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -25,4 +27,17 @@ public interface CardRepository {
      * @param card the card with its updated state
      */
     void updateState(FuelCard card);
+
+    /**
+     * Loads every card that is in one state, e.g. all FLAGGED cards for the supervisor.
+     *
+     * <p>It has a default so the test fakes don't all need to write it. Only the
+     * real database repository has to.</p>
+     *
+     * @param state the state to look for
+     * @return the cards in that state, sorted by ID (empty if there are none)
+     */
+    default List<FuelCard> findByState(CardState state) {
+        throw new UnsupportedOperationException("findByState isn't supported here.");
+    }
 }
