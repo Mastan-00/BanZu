@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -18,6 +19,16 @@ import java.util.List;
  * that day's 00:00 up to, but not including, the next day's 00:00. A month works the same way.</p>
  */
 public class SqliteReportRepository implements ReportRepository {
+
+    // Overrides and refused taps together, oldest first. An override's station comes from its fill-up.
+    private static final String DAILY_SUMMARY =
+            "SELECT o.date_time AS time, f.card_id, f.worker_id, '" + Report.OVERRIDE + "' AS kind, o.reason "
+            + "FROM override o JOIN fill_up f ON f.fill_up_id = o.fill_up_id "
+            + "WHERE f.station_id = ? AND o.date_time >= ? AND o.date_time < ? "
+            + "UNION ALL "
+            + "SELECT date_time, card_id, worker_id, '" + Report.FLAG + "', reason "
+            + "FROM flag WHERE station_id = ? AND date_time >= ? AND date_time < ? "
+            + "ORDER BY time";
 
     // COALESCE turns "no fill-ups" into 0 instead of NULL, so a quiet day shows zeros.
     private static final String DAILY_MONEY =
@@ -39,6 +50,25 @@ public class SqliteReportRepository implements ReportRepository {
     }
 
     @Override
+    public List<Report.SummaryLine> findDailySummary(int stationId, LocalDate date) {
+        try (Connection connection = database.open();
+             PreparedStatement select = connection.prepareStatement(DAILY_SUMMARY)) {
+            int next = setStationAndDay(select, FIRST_PARAMETER, stationId, date); // the override half
+            setStationAndDay(select, next, stationId, date);                        // the flag half
+            try (ResultSet rows = select.executeQuery()) {
+                List<Report.SummaryLine> lines = new ArrayList<>();
+                while (rows.next()) {
+                    lines.add(toSummaryLine(rows));
+                }
+                return lines;
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not load the daily summary for station " + stationId
+                    + " on " + date, e);
+        }
+    }
+
+    @Override
     public Report.DailyMoney findDailyMoney(int stationId, LocalDate date) {
         try (Connection connection = database.open();
              PreparedStatement select = connection.prepareStatement(DAILY_MONEY)) {
@@ -52,11 +82,6 @@ public class SqliteReportRepository implements ReportRepository {
             throw new DatabaseException("Could not load the daily money report for station " + stationId
                     + " on " + date, e);
         }
-    }
-
-    @Override
-    public List<Report.SummaryLine> findDailySummary(int stationId, LocalDate date) {
-        throw new UnsupportedOperationException("The daily summary isn't built yet");
     }
 
     @Override
@@ -77,5 +102,12 @@ public class SqliteReportRepository implements ReportRepository {
         select.setString(index, DatabaseConnection.toText(from));
         select.setString(index + 1, DatabaseConnection.toText(to));
         return index + 2;
+    }
+
+    /** Turns one row of the summary query into a line for the report. */
+    private static Report.SummaryLine toSummaryLine(ResultSet row) throws SQLException {
+        return new Report.SummaryLine(DatabaseConnection.toDateTime(row.getString("time")),
+                row.getString("card_id"), row.getInt("worker_id"),
+                row.getString("kind"), row.getString("reason"));
     }
 }

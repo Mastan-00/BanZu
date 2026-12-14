@@ -2,8 +2,12 @@ package banzu.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import banzu.model.FillUp;
+import banzu.model.Flag;
 import banzu.model.Report;
+import banzu.model.SupervisorOverride;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -11,6 +15,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,6 +36,7 @@ class SqliteReportRepositoryTest {
     private static final int OTHER_STATION = 2;
     private static final String CARD = "C0000050"; // a sample card with no fill-ups of its own
     private static final int WORKER = 4;
+    private static final int SUPERVISOR = 2;
     private static final int AMOUNT_IQD = 7_500;
     private static final double LITRES = 10.0;
     private static final int NO_SCAN_TIME = 0;
@@ -87,6 +93,33 @@ class SqliteReportRepositoryTest {
                 new DatabaseConnection("jdbc:sqlite:" + emptyFolder.resolve("empty.db")));
 
         assertThrows(DatabaseException.class, () -> broken.findDailyMoney(STATION, QUIET_DAY));
+    }
+
+    // ----- Daily summary (US7, TC5) -----
+
+    @Test
+    void summaryListsOverridesAndRefusedTapsOldestFirst() {
+        LocalDateTime morning = QUIET_DAY.atTime(9, 0);
+        LocalDateTime afternoon = QUIET_DAY.atTime(14, 0);
+        new SqliteFlagRepository(database).save(new Flag("C0000020", STATION, WORKER, afternoon, "DEACTIVATED"));
+        new SqliteOverrideRepository(database).saveWithFillUp(
+                new FillUp(CARD, STATION, WORKER, morning, AMOUNT_IQD, LITRES),
+                new SupervisorOverride(CARD, SUPERVISOR, "Ambulance driver", morning));
+
+        List<Report.SummaryLine> lines = reports.findDailySummary(STATION, QUIET_DAY);
+
+        assertEquals(List.of(
+                new Report.SummaryLine(morning, CARD, WORKER, Report.OVERRIDE, "Ambulance driver"),
+                new Report.SummaryLine(afternoon, "C0000020", WORKER, Report.FLAG, "DEACTIVATED")), lines);
+    }
+
+    @Test
+    void summaryLeavesOutOtherStationsAndDays() {
+        SqliteFlagRepository flags = new SqliteFlagRepository(database);
+        flags.save(new Flag("C0000020", OTHER_STATION, WORKER, QUIET_DAY.atTime(LocalTime.NOON), "DEACTIVATED"));
+        flags.save(new Flag("C0000020", STATION, WORKER, QUIET_DAY.plusDays(1).atStartOfDay(), "DEACTIVATED"));
+
+        assertTrue(reports.findDailySummary(STATION, QUIET_DAY).isEmpty());
     }
 
     /** Adds a fill-up straight into the table, so the test can set a scan time (the app doesn't measure it yet). */
