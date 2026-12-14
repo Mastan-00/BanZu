@@ -19,6 +19,14 @@ public class CitizenDisplay extends JFrame {
     private static final Color OK_COLOUR = new Color(0, 130, 0);
     private static final Color REFUSED_COLOUR = new Color(190, 0, 0);
 
+    private static String messageFor(ScanResult result) {
+        return switch (result.status()) {
+            case ALLOWED -> "Allowed today";
+            case INACTIVE, UNKNOWN -> "Card refused";
+            case ALREADY_USED -> result.message();
+        };
+    }
+
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
 
     public CitizenDisplay() {
@@ -34,18 +42,16 @@ public class CitizenDisplay extends JFrame {
     }
 
     public void print(ScanResult result) {
-        String msg;
-        if (result.status() == Status.ALLOWED) {
-            messageLabel.setForeground(OK_COLOUR);
-            msg = "Allowed today";
-        } else if (result.status() == Status.INACTIVE || result.status() == Status.UNKNOWN) {
-            messageLabel.setForeground(REFUSED_COLOUR);
-            msg = "Card refused";
-        } else {
-            messageLabel.setForeground(Color.BLACK);
-            msg = result.message();
+        switch (result.status()) {
+            case ALLOWED -> messageLabel.setForeground(OK_COLOUR);
+            case INACTIVE, UNKNOWN -> messageLabel.setForeground(REFUSED_COLOUR);
+            case ALREADY_USED -> messageLabel.setForeground(Color.BLACK);
         }
+
+        String msg = messageFor(result);
         messageLabel.setText("<html><center>" + msg.replace("\n", "<br>") + "</center></html>");
     }
+
+
     
 }
