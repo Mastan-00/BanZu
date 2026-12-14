@@ -1,5 +1,6 @@
 package banzu.view;
 
+import banzu.data.DatabaseException;
 import banzu.model.Report;
 import banzu.model.ReportService;
 import java.awt.BorderLayout;
@@ -36,6 +37,9 @@ public class ReportScreen extends JFrame {
     private static final int WINDOW_HEIGHT = 420;
     private static final int FIELD_COLUMNS = 8;
     private static final Color ERROR_COLOUR = new Color(190, 0, 0);
+    private static final String MSG_LOAD_FAILED = "Could not load the report. Try again.";
+    private static final String MSG_BAD_DAY = "Please type the day like 2026-12-14.";
+    private static final String MSG_BAD_MONTH = "Please type the month like 2026-12.";
 
     private final transient ReportService service;
     private final JComboBox<Integer> stationBox = new JComboBox<>();
@@ -119,9 +123,11 @@ public class ReportScreen extends JFrame {
                 money.fillUpCount(), Math.round(money.averageScanMs())});
             showMessage(lines.isEmpty() ? "No overrides or refused cards that day." : " ");
         } catch (DateTimeParseException e) {
-            showMessage("Please type the day like 2026-12-14.");
-        } catch (RuntimeException e) {
+            showMessage(MSG_BAD_DAY);
+        } catch (IllegalArgumentException e) {
             showMessage(e.getMessage()); // the service's message, e.g. a day in the future
+        } catch (DatabaseException e) {
+            showMessage(MSG_LOAD_FAILED); // not the raw database text
         }
     }
 
@@ -135,9 +141,11 @@ public class ReportScreen extends JFrame {
             }
             showMessage(" ");
         } catch (DateTimeParseException e) {
-            showMessage("Please type the month like 2026-12.");
-        } catch (RuntimeException e) {
+            showMessage(MSG_BAD_MONTH);
+        } catch (IllegalArgumentException e) {
             showMessage(e.getMessage());
+        } catch (DatabaseException e) {
+            showMessage(MSG_LOAD_FAILED);
         }
     }
 
@@ -152,11 +160,13 @@ public class ReportScreen extends JFrame {
                 showMessage("Saved " + chooser.getSelectedFile().getName());
             }
         } catch (DateTimeParseException e) {
-            showMessage("Please type the month like 2026-12.");
+            showMessage(MSG_BAD_MONTH);
         } catch (IOException e) {
             showMessage("Could not save the file: " + e.getMessage());
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException e) {
             showMessage(e.getMessage());
+        } catch (DatabaseException e) {
+            showMessage(MSG_LOAD_FAILED);
         }
     }
 
