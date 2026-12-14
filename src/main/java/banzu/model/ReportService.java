@@ -18,7 +18,8 @@ public class ReportService {
     public static final int FIRST_STATION = 1;
     public static final int LAST_STATION = 5;
 
-    static final String MSG_NO_STATION = "Please choose a station from 1 to 5.";
+    static final String MSG_NO_STATION =
+            "Please choose a station from " + FIRST_STATION + " to " + LAST_STATION + ".";
     static final String MSG_NO_DATE = "Please choose a day.";
     static final String MSG_FUTURE_DAY = "That day hasn't happened yet.";
     static final String MSG_FUTURE_MONTH = "That month hasn't started yet.";
@@ -101,7 +102,7 @@ public class ReportService {
         List<Report.StationTotal> totals = monthlyTotals(month);
         StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
         double allLitres = 0;
-        int allIqd = 0;
+        long allIqd = 0; // long: the whole month can pass int's limit (review on #35)
         for (Report.StationTotal station : totals) {
             csv.append(station.stationId()).append(',')
                     .append(csvText(station.stationName())).append(',')
@@ -145,6 +146,9 @@ public class ReportService {
 
     /** Puts text in quotes if it has a comma or quote, so Excel keeps it in one column. */
     private static String csvText(String text) {
+        if (text == null) {
+            return ""; // a missing station name leaves the column empty instead of crashing
+        }
         if (text.contains(",") || text.contains("\"")) {
             return "\"" + text.replace("\"", "\"\"") + "\"";
         }

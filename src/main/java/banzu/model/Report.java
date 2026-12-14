@@ -51,8 +51,9 @@ public final class Report {
      * @param stationId   the station
      * @param stationName the station's name
      * @param totalLitres all the fuel it gave out that month
-     * @param totalIqd    all the money it took that month
+     * @param totalIqd    all the money it took that month; a long, because a busy month
+     *                    can pass int's limit of about 2.1 billion IQD
      */
-    public record StationTotal(int stationId, String stationName, double totalLitres, int totalIqd) {
+    public record StationTotal(int stationId, String stationName, double totalLitres, long totalIqd) {
     }
 }
