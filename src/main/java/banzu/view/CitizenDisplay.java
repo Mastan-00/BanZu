@@ -1,15 +1,15 @@
 package banzu.view;
 
 import banzu.controller.RFIDScanner.ScanResult;
-import banzu.controller.RFIDScanner.Status;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import java.awt.Font;
 import java.awt.Color;
 
 
-//Shows in large text messages corresponding to the result of a card scan, 
-//for the citizen to see if they choose to view it.
+/**
+ * A small display to show card scan results to the citizen.
+ */
 
 public class CitizenDisplay extends JFrame {
 
@@ -29,6 +29,10 @@ public class CitizenDisplay extends JFrame {
 
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
 
+
+    /**
+     * Builds the window to display to the citizen
+     */
     public CitizenDisplay() {
 
         super("BanZu - Citizen Display");
@@ -38,8 +42,13 @@ public class CitizenDisplay extends JFrame {
         add(messageLabel, java.awt.BorderLayout.CENTER);
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
 
-        //print(ScanResult result);
     }
+
+    /**
+     * Displays the message for a card scan.
+     * 
+     * @param result the scan result to display
+     */
 
     public void print(ScanResult result) {
         switch (result.status()) {
