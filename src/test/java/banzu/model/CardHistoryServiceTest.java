@@ -1,6 +1,7 @@
 package banzu.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import banzu.data.CardRepository;
@@ -14,7 +15,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Checks card history searches without relying on the database. */
+/** Checks card history searches without relying on the database. 
+ * If the card ID is empty, the service throws an exception instead of searching.
+ */
 class CardHistoryServiceTest {
 
     private final Map<String, FuelCard> cards = new HashMap<>();
@@ -27,9 +30,6 @@ class CardHistoryServiceTest {
         service = new CardHistoryService(new FakeCards(), new FakeFillUps());
     }
 
-    /**
-     * If the card ID is empty, the service throws an exception instead of searching.
-     */
     @Test
     void knownCardHistory() {
         FuelCard card = new FuelCard("C0000001");
@@ -64,7 +64,17 @@ class CardHistoryServiceTest {
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
+    @Test
+    void rejectsBlankCard() {
+        assertThrows(IllegalArgumentException.class, () -> service.findHistory("  "));
+        assertTrue(searchedCardIDs.isEmpty());
+    }
+
+    /**
+     * FakeCards gets card  history from the test's in-memory card map instead of the database.
+     */
     private class FakeCards implements CardRepository {
+        /** Returns the card stored under the requested ID, if present. */
         @Override
         public Optional<FuelCard> findById(String cardID) {
             return Optional.ofNullable(cards.get(cardID));
@@ -76,7 +86,11 @@ class CardHistoryServiceTest {
         }
     }
 
+    /**
+     * FakeFillUps gets fill-up history lookups from the test's in-memory history map.
+     */
     private class FakeFillUps implements FillUpRepository {
+        
         @Override
         public int save(FillUp fillUp) {
             throw new UnsupportedOperationException("Card history searches do not save fill-ups.");
@@ -86,7 +100,8 @@ class CardHistoryServiceTest {
         public Optional<FillUp> findLastForCard(String cardID) {
             throw new UnsupportedOperationException("Card history searches do not load the latest fill-up.");
         }
-
+        
+        /** Returns the history recorded for the requested card ID. */
         @Override
         public List<FillUp> findByCard(String cardID) {
             searchedCardIDs.add(cardID);
