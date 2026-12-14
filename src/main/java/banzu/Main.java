@@ -27,6 +27,7 @@ import banzu.view.BlockCardDialog;
 import banzu.view.LoginView;
 import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
+import banzu.view.Theme;
 import banzu.view.WorkerScreen;
 import banzu.view.CitizenDisplay;
 import banzu.view.HomeOverride;
@@ -63,6 +64,8 @@ public final class Main {
      * @param args not used
      */
     public static void main(String[] args) {
+        // Load the BanZu look before any window is made.
+        Theme.apply();
         // First run on a new laptop: make banzu.db from the scripts in the db folder.
         new DatabaseConnection().setUpIfEmpty(Path.of("db", "schema.sql"), Path.of("db", "sample_data.sql"));
         new Main().loginView.setVisible(true);
