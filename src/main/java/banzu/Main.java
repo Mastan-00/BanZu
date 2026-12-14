@@ -17,6 +17,7 @@ import banzu.model.WeeklyCheckService;
 import banzu.view.LoginView;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
+import banzu.view.CitizenDisplay;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.InputStream;
@@ -41,7 +42,7 @@ public final class Main {
     private final StaffService staffService = new StaffService(new SqliteStaffRepository(database));
     private final LoginController login = new LoginController(staffService);
     private final LoginView loginView = new LoginView(login, this::openHomeScreen);
-
+    private final CitizenDisplay citizenDisplay = new CitizenDisplay();
     private Main() { }
 
     /**
@@ -82,7 +83,8 @@ public final class Main {
         OutputStream toArduino = usb.map(UsbPort::output).orElse(OutputStream.nullOutputStream());
         RFIDScanner scanner = new RFIDScanner(STATION_ID, workerId, weeklyCheck, controller,
                 fromArduino, toArduino);
-        WorkerScreen screen = new WorkerScreen(scanner);
+        WorkerScreen screen = new WorkerScreen(scanner, citizenDisplay::print);
+        citizenDisplay.setVisible(true);
         Optional<ScannerListener> listener =
                 usb.map(port -> new ScannerListener(scanner, new DemoCardList(), port));
         if (usb.isEmpty()) {
@@ -95,6 +97,7 @@ public final class Main {
             @Override
             public void windowClosed(WindowEvent event) {
                 listener.ifPresent(Main::stopListening);
+                citizenDisplay.setVisible(false);
                 logOutAndShowLogin();
             }
         });

@@ -16,6 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import java.util.function.Consumer;
 
 /** The station worker's main screen. It only talks to RFIDScanner. */
 public class WorkerScreen extends JFrame {
@@ -31,6 +32,7 @@ public class WorkerScreen extends JFrame {
     public static final String MSG_NO_SCANNER =
             "Scanner not connected.\nType the card ID and press Check card.";
 
+    private final Consumer<ScanResult> resultObserver;
     private final transient RFIDScanner scanner;
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
     private final JTextField amountField = new JTextField(FIELD_COLUMNS);
@@ -44,8 +46,19 @@ public class WorkerScreen extends JFrame {
      * @param scanner checks cards and saves fill-ups
      */
     public WorkerScreen(RFIDScanner scanner) {
+        this(scanner, result -> { });
+    }
+
+    /**
+     * Builds the window and asks the scanner to send it every result while also notifying the observer.
+     *
+     * @param scanner checks cards and saves fill-ups
+     * @param resultObserver called when a card is scanned
+     */
+    public WorkerScreen(RFIDScanner scanner, Consumer<ScanResult> resultObserver) {
         super("BanZu - Worker screen");
         this.scanner = scanner;
+        this.resultObserver = resultObserver;
         scanner.setWorkerScreen(result -> SwingUtilities.invokeLater(() -> showResult(result)));
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
         add(buildCardRow(), BorderLayout.NORTH);
@@ -93,6 +106,7 @@ public class WorkerScreen extends JFrame {
             amountField.setText(String.valueOf((int) scanner.suggestAmount()));
         }
         overrideButton.setVisible(result.status() == Status.ALREADY_USED);
+        resultObserver.accept(result);
     }
 
     private void confirm() {
