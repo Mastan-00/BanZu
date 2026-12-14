@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Checks the admin screen's logic with a fake staff table, so no window or database is needed. */
 class AdminScreenControllerTest {
@@ -32,6 +33,7 @@ class AdminScreenControllerTest {
     private static final String ADMIN_PIN = "1111";
     private static final String SUPERVISOR_PIN = "2222";
     private static final String NEW_PIN = "4321";
+    private static final int UNKNOWN_ID = 99;
 
     private FakeStaffRepository repository;
     private StaffService staff;
@@ -132,6 +134,39 @@ class AdminScreenControllerTest {
         Outcome outcome = new AdminScreenController(service).addStaff("New Worker", StationWorker.ROLE, null);
 
         assertEquals(new Outcome(false, AdminScreenController.MSG_NO_DATABASE), outcome);
+    }
+
+    // ----- Resetting a PIN (US12 AC1) -----
+
+    // After a reset the old PIN is refused and the new one works.
+    @Test
+    void resetPinMakesTheOldOneStopWorking() {
+        assertTrue(controller.resetPin(SUPERVISOR_ID, NEW_PIN).ok());
+
+        staff.logout();
+        assertThrows(IllegalArgumentException.class, () -> staff.login(SUPERVISOR_ID, SUPERVISOR_PIN));
+        assertEquals(SUPERVISOR_ID, staff.login(SUPERVISOR_ID, NEW_PIN).getStaffId());
+    }
+
+    // Guideline test, bad input: a PIN that isn't 4 digits is refused, and the old one still works.
+    @ParameterizedTest(name = "new PIN \"{0}\"")
+    @ValueSource(strings = {"12", "12345", "abcd"})
+    void badNewPinIsRefusedAndTheOldOneStays(String newPin) {
+        assertEquals(new Outcome(false, "PIN must be exactly 4 digits"), controller.resetPin(SUPERVISOR_ID, newPin));
+
+        staff.logout();
+        assertEquals(SUPERVISOR_ID, staff.login(SUPERVISOR_ID, SUPERVISOR_PIN).getStaffId());
+    }
+
+    @Test
+    void workersCantGetAPin() {
+        assertEquals(new Outcome(false, "Workers don't have a PIN"), controller.resetPin(WORKER_ID, NEW_PIN));
+    }
+
+    @Test
+    void unknownIdIsRefused() {
+        assertEquals(new Outcome(false, "No staff member with ID " + UNKNOWN_ID),
+                controller.resetPin(UNKNOWN_ID, NEW_PIN));
     }
 
     /** Finds one person's row, so tests don't depend on where it sits in the table. */

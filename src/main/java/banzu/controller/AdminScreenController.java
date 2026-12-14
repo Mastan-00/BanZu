@@ -5,6 +5,7 @@ import banzu.model.Staff;
 import banzu.model.StaffService;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * The logic behind the admin screen (S4.4, US8, US12). The admin sees every staff
@@ -23,6 +24,9 @@ public class AdminScreenController {
 
     /** Shown after adding someone: their name and the ID they log in with. */
     public static final String MSG_ADDED = "Added %s. They log in with ID %d.";
+
+    /** Shown after a PIN reset. The new PIN isn't shown, so nobody can read it off the screen. */
+    public static final String MSG_PIN_RESET = "New PIN saved for ID %d. The old one no longer works.";
 
     /** Shown when the database can't be reached, instead of its technical message. */
     public static final String MSG_NO_DATABASE = "Can't reach the database. Nothing was changed.";
@@ -91,9 +95,33 @@ public class AdminScreenController {
      * @return success with the new login ID, or refused with the reason
      */
     public Outcome addStaff(String name, String role, String pin) {
-        try {
+        return attempt(() -> {
             Staff added = staff.addStaff(name, role, pin);
-            return Outcome.success(String.format(Locale.ROOT, MSG_ADDED, added.getName(), added.getStaffId()));
+            return String.format(Locale.ROOT, MSG_ADDED, added.getName(), added.getStaffId());
+        });
+    }
+
+    /**
+     * Gives a supervisor or admin a new PIN (US12 AC1). The old PIN stops working straight away.
+     *
+     * @param staffId whose PIN to change, from the row picked in the table
+     * @param newPin  the new 4-digit PIN
+     * @return success, or refused with the reason (e.g. workers don't have a PIN)
+     */
+    public Outcome resetPin(int staffId, String newPin) {
+        return attempt(() -> {
+            staff.resetPin(staffId, newPin);
+            return String.format(Locale.ROOT, MSG_PIN_RESET, staffId);
+        });
+    }
+
+    /**
+     * Runs one change and turns StaffService's exceptions into a message for the screen.
+     * Every button uses this, so they all handle errors the same way.
+     */
+    private static Outcome attempt(Supplier<String> change) {
+        try {
+            return Outcome.success(change.get());
         } catch (IllegalArgumentException | IllegalStateException refused) {
             return Outcome.refused(refused.getMessage()); // e.g. no name or a 3-digit PIN
         } catch (DatabaseException broken) {
