@@ -9,6 +9,9 @@ import banzu.model.CardBlock;
 import banzu.model.CardState;
 import banzu.model.FuelCard;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,12 +25,13 @@ class SqliteCardBlockRepositoryTest {
     private static final Path SAMPLE_DATA = Path.of("db", "sample_data.sql");
     private static final LocalDateTime WHEN = LocalDateTime.of(2026, 12, 15, 9, 30, 0);
 
+    private DatabaseConnection database;
     private SqliteCardRepository cards;
     private SqliteCardBlockRepository blocks;
 
     @BeforeEach
     void buildDatabase(@TempDir Path folder) {
-        DatabaseConnection database = new DatabaseConnection("jdbc:sqlite:" + folder.resolve("test.db"));
+        database = new DatabaseConnection("jdbc:sqlite:" + folder.resolve("test.db"));
         database.runScript(SCHEMA);
         database.runScript(SAMPLE_DATA);
         cards = new SqliteCardRepository(database);
@@ -76,5 +80,18 @@ class SqliteCardBlockRepositoryTest {
 
         assertEquals(CardState.AVAILABLE, cards.findById("C0000001").orElseThrow().getState());
         assertTrue(blocks.findByCard("C0000001").isEmpty());
+    }
+
+    // An older banzu.db has no card_block table. Blocking must still work, not fail to save.
+    @Test
+    void olderDatabaseGetsTheTableAdded() throws SQLException {
+        try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+            statement.execute("DROP TABLE card_block");
+        }
+
+        BlockCardService service = new BlockCardService(cards, new SqliteCardBlockRepository(database));
+        service.block("C0000003", 2, "Lost card");
+
+        assertEquals(CardState.DEACTIVATED, cards.findById("C0000003").orElseThrow().getState());
     }
 }

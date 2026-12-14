@@ -6,11 +6,25 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Saves blocks and unblocks in the card_block table, and the new status in the card table. */
 public class SqliteCardBlockRepository implements CardBlockRepository {
+
+    // Same table as in db/schema.sql. Older banzu.db files were built before this table
+    // existed, and setUpIfEmpty skips them, so we add it here when it's missing.
+    private static final String CREATE_IF_MISSING =
+            "CREATE TABLE IF NOT EXISTS card_block ("
+            + "card_block_id INTEGER PRIMARY KEY, "
+            + "card_id TEXT NOT NULL, "
+            + "supervisor_id INTEGER NOT NULL, "
+            + "action TEXT NOT NULL CHECK (action IN ('BLOCK', 'UNBLOCK')), "
+            + "reason TEXT NOT NULL CHECK (length(trim(reason)) > 0), "
+            + "date_time TEXT NOT NULL, "
+            + "FOREIGN KEY (card_id) REFERENCES card(card_id), "
+            + "FOREIGN KEY (supervisor_id) REFERENCES staff(staff_id))";
 
     private static final String UPDATE_CARD = "UPDATE card SET status = ? WHERE card_id = ?";
     private static final String INSERT =
@@ -21,9 +35,23 @@ public class SqliteCardBlockRepository implements CardBlockRepository {
 
     private final DatabaseConnection database;
 
-    /** @param database where to connect */
+    /**
+     * Connects to the database and makes the card_block table if an older banzu.db doesn't have it.
+     *
+     * @param database where to connect
+     */
     public SqliteCardBlockRepository(DatabaseConnection database) {
         this.database = database;
+        createTableIfMissing();
+    }
+
+    private void createTableIfMissing() {
+        try (Connection connection = database.open();
+             Statement statement = connection.createStatement()) {
+            statement.execute(CREATE_IF_MISSING);
+        } catch (SQLException e) {
+            throw new DatabaseException("Could not create the card_block table", e);
+        }
     }
 
     @Override
