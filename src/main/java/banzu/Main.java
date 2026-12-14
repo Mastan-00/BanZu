@@ -85,6 +85,10 @@ public final class Main {
         WorkerScreen screen = new WorkerScreen(scanner);
         Optional<ScannerListener> listener =
                 usb.map(port -> new ScannerListener(scanner, new DemoCardList(), port));
+        if (usb.isEmpty()) {
+            screen.showScannerMissing();
+        }
+        listener.ifPresent(l -> l.whenLinkLost(screen::showScannerMissing));
         listener.ifPresent(ScannerListener::start);
         screen.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         screen.addWindowListener(new WindowAdapter() {

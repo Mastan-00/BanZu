@@ -24,10 +24,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Checks the USB link with fake streams, so no Arduino is needed (S3.5). */
 class ScannerListenerTest {
@@ -171,6 +173,76 @@ class ScannerListenerTest {
         listener.close();
 
         assertTrue(portClosed);
+    }
+
+    // ----- Scanner unplugged: tell the worker (S3.5, US1 criterion 3) -----
+
+    @ParameterizedTest(name = "the Arduino's last lines: \"{0}\"")
+    @ValueSource(strings = {"", "hello\r\n", "AA969032\r\n"})
+    void tellsTheScreenWhenTheArduinoStopsSending(String lastLines) {
+        // The stream ending is what happens when the USB cable comes out.
+        AtomicInteger lost = new AtomicInteger();
+        ScannerListener listener = listener(lastLines);
+        listener.whenLinkLost(lost::incrementAndGet);
+
+        listener.listen();
+
+        assertEquals(1, lost.get());
+    }
+
+    @Test
+    void tellsTheScreenWhenTheLinkBreaks() {
+        InputStream broken = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("port closed");
+            }
+        };
+        AtomicInteger lost = new AtomicInteger();
+        ScannerListener listener = new ScannerListener(scanner(broken), new DemoCardList(), () -> { });
+        listener.whenLinkLost(lost::incrementAndGet);
+
+        listener.listen();
+
+        assertEquals(1, lost.get());
+    }
+
+    @Test
+    void cardsTappedBeforeTheCableComesOutAreStillChecked() {
+        AtomicInteger lost = new AtomicInteger();
+        ScannerListener listener = listener(DemoCardList.WHITE_CARD + "\r\n");
+        listener.whenLinkLost(lost::incrementAndGet);
+
+        listener.listen();
+
+        assertEquals("G", sent.toString());
+        assertEquals(1, lost.get());
+    }
+
+    @Test
+    void closingOnPurposeIsNotALostLink() throws Exception {
+        PipedOutputStream arduino = new PipedOutputStream();
+        ScannerListener listener =
+                new ScannerListener(scanner(new PipedInputStream(arduino)), new DemoCardList(), arduino::close);
+        AtomicInteger lost = new AtomicInteger();
+        listener.whenLinkLost(lost::incrementAndGet);
+        listener.start();
+        arduino.write("AA969032\r\n".getBytes(StandardCharsets.US_ASCII));
+        arduino.flush();
+        waitFor(() -> results.size() == 1); // the thread is reading now
+
+        listener.close(); // the worker closes the screen
+        waitFor(() -> !listener.isRunning());
+
+        assertFalse(listener.isRunning());
+        assertEquals(0, lost.get());
+    }
+
+    @Test
+    void lostLinkActionCannotBeMissing() {
+        ScannerListener listener = listener("");
+
+        assertThrows(NullPointerException.class, () -> listener.whenLinkLost(null));
     }
 
     private static void waitFor(BooleanSupplier done) throws InterruptedException {

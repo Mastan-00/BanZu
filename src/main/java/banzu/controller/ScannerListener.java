@@ -1,6 +1,7 @@
 package banzu.controller;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -18,6 +19,7 @@ public class ScannerListener implements AutoCloseable {
     private final CardLookup cards;
     private final AutoCloseable port;
     private volatile boolean running;
+    private volatile Runnable whenLinkLost = () -> { };
     private Thread thread;
 
     /**
@@ -33,6 +35,17 @@ public class ScannerListener implements AutoCloseable {
         this.port = port;
     }
 
+    /**
+     * Says what to do when the Arduino stops sending: unplugged, or the link broke.
+     * Not called when we stop on purpose with close(). Main uses it to show
+     * "Scanner not connected" on the worker screen (US1 criterion 3).
+     *
+     * @param action what to do, e.g. tell the worker to type card IDs
+     */
+    public void whenLinkLost(Runnable action) {
+        this.whenLinkLost = Objects.requireNonNull(action, "action");
+    }
+
     /** Starts listening on a background thread. */
     public synchronized void start() {
         if (running) {
@@ -46,6 +59,7 @@ public class ScannerListener implements AutoCloseable {
 
     /**
      * Reads cards until the Arduino is unplugged or close() is called.
+     * If it was unplugged, the whenLinkLost action runs.
      * start() runs this on its own thread. Tests call it directly.
      */
     public void listen() {
@@ -61,7 +75,12 @@ public class ScannerListener implements AutoCloseable {
                 System.err.println("Scanner link lost: " + e.getMessage());
             }
         } finally {
+            // Still meant to be running, so the Arduino went away (not close()).
+            boolean lost = running;
             running = false;
+            if (lost) {
+                whenLinkLost.run();
+            }
         }
     }
 
