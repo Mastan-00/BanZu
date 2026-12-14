@@ -126,7 +126,7 @@ public class FuelCard {
 
     /** Cancels a blocked card for good. There's no way back from this. */
     public void cancel() {
-        requireState("cardCancelled", CardState.DEACTIVATED);
+        requireState("cancel", CardState.DEACTIVATED);
         state = CardState.CANCELLED;
     }
 
