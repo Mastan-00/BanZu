@@ -70,7 +70,7 @@ public class LoginView extends JFrame {
         form.add(new JLabel());
         form.add(loginButton);
         // The message gets its own line under the form. In the grid it only had half the width,
-        // so longer messages like "Logged out. Log in to scan again." were cut off.
+        // so longer messages like "Can't reach the database. Please tell an admin." were cut off.
         JPanel window = new JPanel(new BorderLayout(GAP, GAP));
         window.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
         window.add(form, BorderLayout.CENTER);
