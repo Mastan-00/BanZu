@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import banzu.data.DatabaseException;
 import banzu.model.FillUp;
 import banzu.model.OverrideService;
 import banzu.model.SupervisorOverride;
@@ -61,6 +62,20 @@ class OverrideControllerTest {
         controller.approve(CARD, "2", "4821", "Ambulance");
         assertEquals("Access denied", controller.approve(CARD, "2", "0000", "Ambulance"));
         assertFalse(controller.isApprovedFor(CARD));
+    }
+
+    @Test
+    void brokenDatabaseShowsAMessage() {
+        OverrideService broken = new OverrideService(null, null, null) {
+            @Override
+            public SupervisorOverride approve(String cardID, int supervisorId, String pin, String reason) {
+                throw new DatabaseException("Could not load staff", null);
+            }
+        };
+        OverrideController offline = new OverrideController(broken, 1, 4, Clock.systemDefaultZone());
+        assertEquals("Can't reach the database. Please tell an admin.",
+                offline.approve(CARD, "2", "4821", "Ambulance"));
+        assertFalse(offline.isApprovedFor(CARD));
     }
 
     @Test
