@@ -24,7 +24,7 @@ public class CitizenDisplay extends JFrame {
     public CitizenDisplay(ScanResult result) {
         super("BanZu - Citizen Display");
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLayout(new java.awt.BorderLayout());
         add(messageLabel, java.awt.BorderLayout.CENTER);
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
