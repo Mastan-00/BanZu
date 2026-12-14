@@ -19,7 +19,7 @@ public class CitizenDisplay extends JFrame {
     private static final Color OK_COLOUR = new Color(0, 130, 0);
     private static final Color REFUSED_COLOUR = new Color(190, 0, 0);
 
-    private static String messageFor(ScanResult result) {
+    static String messageFor(ScanResult result) {
         return switch (result.status()) {
             case ALLOWED -> "Allowed today";
             case INACTIVE, UNKNOWN -> "Card refused";
