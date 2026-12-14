@@ -4,7 +4,6 @@ import banzu.data.DatabaseException;
 import banzu.model.Report;
 import banzu.model.ReportService;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.io.IOException;
@@ -36,7 +35,6 @@ public class ReportScreen extends JFrame {
     private static final int WINDOW_WIDTH = 760;
     private static final int WINDOW_HEIGHT = 420;
     private static final int FIELD_COLUMNS = 8;
-    private static final Color ERROR_COLOUR = new Color(190, 0, 0);
     private static final String MSG_LOAD_FAILED = "Could not load the report. Try again.";
     private static final String MSG_BAD_DAY = "Please type the day like 2026-12-14.";
     private static final String MSG_BAD_MONTH = "Please type the month like 2026-12.";
@@ -72,20 +70,21 @@ public class ReportScreen extends JFrame {
         tabs.addTab("Daily money", new JScrollPane(new JTable(moneyTable)));
         tabs.addTab("Monthly (government)", new JScrollPane(new JTable(monthTable)));
 
-        messageLabel.setForeground(ERROR_COLOUR);
+        messageLabel.setForeground(Theme.REFUSED_COLOUR);
         add(buildControls(), BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
         add(messageLabel, BorderLayout.SOUTH);
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+        Theme.addHeader(this, "Reports", "Daily and monthly");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
 
     private JPanel buildControls() {
-        JButton dayButton = new JButton("Show day");
+        JButton dayButton = Theme.primary(new JButton("Show day"));
         dayButton.addActionListener(e -> showDay());
-        JButton monthButton = new JButton("Show month");
+        JButton monthButton = Theme.primary(new JButton("Show month"));
         monthButton.addActionListener(e -> showMonth());
-        JButton exportButton = new JButton("Export CSV");
+        JButton exportButton = new JButton("Export CSV", Theme.icon("file-export", 16, Theme.NAVY));
         exportButton.addActionListener(e -> exportCsv());
 
         // Two rows, so every button fits: the day reports on top, the month report below.
@@ -101,6 +100,7 @@ public class ReportScreen extends JFrame {
         monthRow.add(monthButton);
         monthRow.add(exportButton);
         JPanel controls = new JPanel(new GridLayout(2, 1));
+        controls.setBorder(new javax.swing.border.EmptyBorder(8, 8, 4, 8));
         controls.add(dayRow);
         controls.add(monthRow);
         return controls;

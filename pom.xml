@@ -31,6 +31,18 @@
       <artifactId>jSerialComm</artifactId>
       <version>2.10.4</version>
     </dependency>
+    <!-- Modern look for the Swing screens. -->
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf</artifactId>
+      <version>3.5.4</version>
+    </dependency>
+    <!-- Lets FlatLaf draw the SVG icons in src/main/resources/banzu/icons. -->
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf-extras</artifactId>
+      <version>3.5.4</version>
+    </dependency>
   </dependencies>
 
   <build>

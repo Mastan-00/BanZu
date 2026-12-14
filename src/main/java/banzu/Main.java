@@ -1,5 +1,6 @@
 package banzu;
 
+import banzu.controller.AdminScreenController;
 import banzu.controller.BlockCardController;
 import banzu.controller.DemoCardList;
 import banzu.controller.HomeOverrideController;
@@ -18,15 +19,20 @@ import banzu.data.SqliteCardRepository;
 import banzu.data.SqliteFillUpRepository;
 import banzu.data.SqliteFlagRepository;
 import banzu.data.SqliteOverrideRepository;
+import banzu.data.SqliteReportRepository;
 import banzu.data.SqliteStaffRepository;
 import banzu.model.BlockCardService;
 import banzu.model.OverrideService;
+import banzu.model.ReportService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
+import banzu.view.AdminScreen;
 import banzu.view.BlockCardDialog;
 import banzu.view.LoginView;
+import banzu.view.ReportScreen;
 import banzu.view.ReviewFlaggedScreen;
 import banzu.view.SupervisorHomeScreen;
+import banzu.view.Theme;
 import banzu.view.WorkerScreen;
 import banzu.view.CitizenDisplay;
 import banzu.view.HomeOverride;
@@ -40,7 +46,6 @@ import java.time.Clock;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 
 /**
  * Where the app starts. It shows the login window first, then opens the right screen for
@@ -65,6 +70,8 @@ public final class Main {
      * @param args not used
      */
     public static void main(String[] args) {
+        // Load the BanZu look before any window is made.
+        Theme.apply();
         // First run on a new laptop: make banzu.db from the scripts in the db folder.
         new DatabaseConnection().setUpIfEmpty(Path.of("db", "schema.sql"), Path.of("db", "sample_data.sql"));
         new Main().loginView.setVisible(true);
@@ -128,7 +135,7 @@ public final class Main {
         SupervisorHomeController controller = new SupervisorHomeController();
         controller.plugIn(Choice.BLOCK_CARD, this::openBlockCard);
         // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
-        // TODO S4.3: plug in the report screen under Choice.REPORTS.
+        controller.plugIn(Choice.REPORTS, this::openReports);
         controller.plugIn(SupervisorHomeController.Choice.REVIEW_FLAGGED, () -> new ReviewFlaggedScreen(
                 new ReviewFlaggedController(new SqliteCardRepository(database))).setVisible(true));
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
@@ -137,9 +144,18 @@ public final class Main {
         OverrideController override = new OverrideController(newOverrideService(weeklyCheck), STATION_ID,
                 login.getStaffId(), Clock.systemDefaultZone());
         controller.plugIn(Choice.OVERRIDE, () ->
-                new HomeOverride(home, new HomeOverrideController(override), override).start());
+                new HomeOverride(home, new HomeOverrideController(override), override,
+                        Main::listenForTaps).start());
         logOutWhenClosed(home);
         home.setVisible(true);
+    }
+
+    /**
+     * Opens the supervisor's reports (S4.3, US7, US13). Only the supervisor home has this
+     * button, so it can only be reached after a supervisor PIN login.
+     */
+    private void openReports() {
+        new ReportScreen(new ReportService(new SqliteReportRepository(database))).setVisible(true);
     }
 
     /** Opens the Block / unblock card window for the supervisor who is logged in. */
@@ -178,15 +194,14 @@ public final class Main {
     }
 
     /**
-     * Opens the admin screen. The real AdminScreen (S4.4) uses staffService, which already
-     * has the admin logged in. Until it's built we just say so and go back to the login.
+     * Opens the staff screen for the admin (S4.4, US8, US12). Only an admin who logged in
+     * with their PIN gets here, and staffService already knows who they are. Closing the
+     * screen logs them out, like the supervisor home.
      */
     private void openAdminScreen() {
-        // TODO S4.4: swap this message for the AdminScreen, built with staffService,
-        // and pass it to logOutWhenClosed like the supervisor home.
-        JOptionPane.showMessageDialog(null, "The admin screen isn't ready yet. It's still being built.",
-                "BanZu - Admin", JOptionPane.INFORMATION_MESSAGE);
-        logOutAndShowLogin();
+        AdminScreen screen = new AdminScreen(new AdminScreenController(staffService), login.getStaffName());
+        logOutWhenClosed(screen);
+        screen.setVisible(true);
     }
 
     /**

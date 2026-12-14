@@ -39,17 +39,21 @@ public class OverrideDialog extends JDialog {
         this.controller = controller;
         this.cardId = cardId;
         setContentPane(buildForm());
+        Theme.addHeader(this, "Supervisor override", "Card " + cardId);
         pack();
         setLocationRelativeTo(owner);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
 
     private JPanel buildForm() {
-        JButton approveButton = new JButton("Approve");
+        JButton approveButton = Theme.primary(new JButton("Approve"));
         approveButton.addActionListener(e -> approve());
         JButton cancelButton = new JButton("Cancel");
         cancelButton.addActionListener(e -> dispose());
         getRootPane().setDefaultButton(approveButton); // Enter key approves
+        idField.putClientProperty("JTextField.leadingIcon", Theme.icon("id", 18, Theme.NAVY));
+        pinField.putClientProperty("JTextField.leadingIcon", Theme.icon("lock", 18, Theme.NAVY));
+        reasonField.putClientProperty("JTextField.placeholderText", "Why is this OK?");
         JPanel form = new JPanel(new GridLayout(ROWS, COLUMNS, GAP, GAP));
         form.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
         form.add(new JLabel("Supervisor ID:"));
