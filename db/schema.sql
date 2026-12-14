@@ -5,6 +5,7 @@
 PRAGMA foreign_keys = ON;
 
 -- Drop children first, then parents
+DROP TABLE IF EXISTS card_block;
 DROP TABLE IF EXISTS flag;
 DROP TABLE IF EXISTS override;
 DROP TABLE IF EXISTS fill_up;
@@ -85,4 +86,17 @@ CREATE TABLE flag (
   reason     TEXT    NOT NULL,
   FOREIGN KEY (station_id) REFERENCES station(station_id),
   FOREIGN KEY (worker_id)  REFERENCES staff(staff_id)
+);
+
+-- Every time a supervisor blocks or unblocks a card, with the reason they gave.
+-- The new status goes in the card table, this table keeps who did it and why.
+CREATE TABLE card_block (
+  card_block_id INTEGER PRIMARY KEY,
+  card_id       TEXT    NOT NULL,
+  supervisor_id INTEGER NOT NULL,
+  action        TEXT    NOT NULL CHECK (action IN ('BLOCK', 'UNBLOCK')),
+  reason        TEXT    NOT NULL CHECK (length(trim(reason)) > 0),
+  date_time     TEXT    NOT NULL,
+  FOREIGN KEY (card_id)       REFERENCES card(card_id),
+  FOREIGN KEY (supervisor_id) REFERENCES staff(staff_id)
 );
