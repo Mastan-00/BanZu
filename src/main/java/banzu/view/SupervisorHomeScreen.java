@@ -17,7 +17,7 @@ import javax.swing.border.EmptyBorder;
 public class SupervisorHomeScreen extends JFrame {
 
     private static final int WINDOW_WIDTH = 360;
-    private static final int WINDOW_HEIGHT = 260;
+    private static final int ROW_HEIGHT = 45;
     private static final int GAP = 10;
     private static final int MARGIN = 16;
 
@@ -33,7 +33,8 @@ public class SupervisorHomeScreen extends JFrame {
         super("BanZu - Supervisor");
         this.controller = controller;
         setContentPane(buildButtons(supervisorName));
-        setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+        // Name row + one per button + Log out, so the window grows when a button is added.
+        setSize(WINDOW_WIDTH, (Choice.values().length + 2) * ROW_HEIGHT);
         // Closing this window logs the supervisor out (Main listens for it).
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }

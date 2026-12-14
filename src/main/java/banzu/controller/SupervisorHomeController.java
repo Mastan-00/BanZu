@@ -18,6 +18,8 @@ public class SupervisorHomeController {
     public enum Choice {
         /** Let a citizen fill up again this week (US4, Mastan's OverrideDialog). */
         OVERRIDE("Override"),
+        /** Block a lost or stolen card, or unblock it again. A reason is always needed. */
+        BLOCK_CARD("Block / unblock card"),
         /** Look up a card's past fill-ups (S4.2). */
         CARD_HISTORY("Card history"),
         /** Daily and monthly reports (S4.3). */

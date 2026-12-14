@@ -1,19 +1,24 @@
 package banzu;
 
+import banzu.controller.BlockCardController;
 import banzu.controller.DemoCardList;
 import banzu.controller.LoginController;
 import banzu.controller.RFIDScanner;
 import banzu.controller.ScannerListener;
 import banzu.controller.SupervisorHomeController;
+import banzu.controller.SupervisorHomeController.Choice;
 import banzu.controller.UsbPort;
 import banzu.controller.WorkerScreenController;
 import banzu.data.DatabaseConnection;
+import banzu.data.SqliteCardBlockRepository;
 import banzu.data.SqliteCardRepository;
 import banzu.data.SqliteFillUpRepository;
 import banzu.data.SqliteFlagRepository;
 import banzu.data.SqliteStaffRepository;
+import banzu.model.BlockCardService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
+import banzu.view.BlockCardDialog;
 import banzu.view.LoginView;
 import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
@@ -111,11 +116,19 @@ public final class Main {
     private void openSupervisorHome() {
         SupervisorHomeController controller = new SupervisorHomeController();
         // TODO S4.1: plug in the OverrideDialog under Choice.OVERRIDE.
+        controller.plugIn(Choice.BLOCK_CARD, this::openBlockCard);
         // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
         // TODO S4.3: plug in the report screen under Choice.REPORTS.
         SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
         logOutWhenClosed(home);
         home.setVisible(true);
+    }
+
+    /** Opens the Block / unblock card window for the supervisor who is logged in. */
+    private void openBlockCard() {
+        BlockCardService service = new BlockCardService(
+                new SqliteCardRepository(database), new SqliteCardBlockRepository(database));
+        new BlockCardDialog(new BlockCardController(service, login.getStaffId())).setVisible(true);
     }
 
     /**
