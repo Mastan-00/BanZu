@@ -4,8 +4,8 @@ import banzu.controller.SupervisorHomeController;
 import banzu.controller.SupervisorHomeController.Choice;
 import java.awt.GridLayout;
 import javax.swing.JButton;
+import javax.swing.SwingConstants;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
@@ -35,6 +35,8 @@ public class SupervisorHomeScreen extends JFrame {
         setContentPane(buildButtons(supervisorName));
         // Name row + one per button + Log out, so the window grows when a button is added.
         setSize(WINDOW_WIDTH, (Choice.values().length + 2) * ROW_HEIGHT);
+        Theme.addHeader(this, "Supervisor", supervisorName);
+        setLocationRelativeTo(null);
         // Closing this window logs the supervisor out (Main listens for it).
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
@@ -44,13 +46,15 @@ public class SupervisorHomeScreen extends JFrame {
         // One row for the name, one per choice, one for Log out.
         JPanel panel = new JPanel(new GridLayout(choices.length + 2, 1, GAP, GAP));
         panel.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        panel.add(new JLabel("Logged in as " + supervisorName));
+        panel.add(Theme.hint("Logged in as " + supervisorName + ". What do you want to do?"));
         for (Choice choice : choices) {
             JButton button = new JButton(choice.getLabel());
+            button.setHorizontalAlignment(SwingConstants.LEFT);
             button.addActionListener(e -> open(choice));
             panel.add(button);
         }
         JButton logoutButton = new JButton("Log out");
+        logoutButton.setForeground(Theme.REFUSED_COLOUR);
         logoutButton.addActionListener(e -> dispose());
         panel.add(logoutButton);
         return panel;

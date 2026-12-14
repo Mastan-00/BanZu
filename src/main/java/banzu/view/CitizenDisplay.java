@@ -3,6 +3,9 @@ package banzu.view;
 import banzu.controller.RFIDScanner.ScanResult;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.border.EmptyBorder;
+import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.Color;
 
@@ -14,10 +17,9 @@ import java.awt.Color;
 public class CitizenDisplay extends JFrame {
 
     private static final int WINDOW_WIDTH = 420;
-    private static final int WINDOW_HEIGHT = 240;
-    private static final int MESSAGE_FONT_SIZE = 24;
-    private static final Color OK_COLOUR = new Color(0, 130, 0);
-    private static final Color REFUSED_COLOUR = new Color(190, 0, 0);
+    private static final int WINDOW_HEIGHT = 260;
+    private static final int MESSAGE_FONT_SIZE = 28;
+    private static final int MARGIN = 16;
 
     static String messageFor(ScanResult result) {
         return switch (result.status()) {
@@ -28,6 +30,7 @@ public class CitizenDisplay extends JFrame {
     }
 
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
+    private final JPanel colourBox = new JPanel(new BorderLayout());
 
 
     /**
@@ -38,9 +41,16 @@ public class CitizenDisplay extends JFrame {
         super("BanZu - Citizen Display");
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLayout(new java.awt.BorderLayout());
-        add(messageLabel, java.awt.BorderLayout.CENTER);
         messageLabel.setFont(messageLabel.getFont().deriveFont(Font.BOLD, MESSAGE_FONT_SIZE));
+        // The whole box changes colour, so the citizen can tell the result from a distance.
+        colourBox.putClientProperty("FlatLaf.style", "arc: 20");
+        colourBox.add(messageLabel, BorderLayout.CENTER);
+        JPanel page = new JPanel(new BorderLayout());
+        page.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
+        page.add(colourBox, BorderLayout.CENTER);
+        setContentPane(page);
+        show("Please tap your card", Theme.INFO_SOFT, Theme.NAVY);
+        Theme.addHeader(this, "Welcome", null);
 
     }
 
@@ -51,13 +61,18 @@ public class CitizenDisplay extends JFrame {
      */
 
     public void print(ScanResult result) {
-        switch (result.status()) {
-            case ALLOWED -> messageLabel.setForeground(OK_COLOUR);
-            case INACTIVE, UNKNOWN -> messageLabel.setForeground(REFUSED_COLOUR);
-            case ALREADY_USED -> messageLabel.setForeground(Color.BLACK);
-        }
-
         String msg = messageFor(result);
+        switch (result.status()) {
+            case ALLOWED -> show(msg, Theme.OK_COLOUR, Color.WHITE);
+            case INACTIVE, UNKNOWN -> show(msg, Theme.REFUSED_COLOUR, Color.WHITE);
+            case ALREADY_USED -> show(msg, Theme.WARNING_SOFT, Theme.WARNING_COLOUR);
+        }
+    }
+
+    /** Fills the big box with a colour and puts the message in it. */
+    private void show(String msg, Color background, Color text) {
+        colourBox.setBackground(background);
+        messageLabel.setForeground(text);
         messageLabel.setText("<html><center>" + msg.replace("\n", "<br>") + "</center></html>");
     }
 

@@ -39,13 +39,14 @@ public class OverrideDialog extends JDialog {
         this.controller = controller;
         this.cardId = cardId;
         setContentPane(buildForm());
+        Theme.addHeader(this, "Supervisor override", "Card " + cardId);
         pack();
         setLocationRelativeTo(owner);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
 
     private JPanel buildForm() {
-        JButton approveButton = new JButton("Approve");
+        JButton approveButton = Theme.primary(new JButton("Approve"));
         approveButton.addActionListener(e -> approve());
         JButton cancelButton = new JButton("Cancel");
         cancelButton.addActionListener(e -> dispose());

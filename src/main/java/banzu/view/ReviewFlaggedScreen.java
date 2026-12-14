@@ -39,7 +39,7 @@ public class ReviewFlaggedScreen extends JFrame {
         this.controller = controller;
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        JButton reviewed = new JButton("Reviewed");
+        JButton reviewed = Theme.primary(new JButton("Reviewed"));
         reviewed.addActionListener(e -> markReviewed());
         JButton close = new JButton("Close");
         close.addActionListener(e -> dispose());
@@ -59,6 +59,7 @@ public class ReviewFlaggedScreen extends JFrame {
         setContentPane(panel);
 
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+        Theme.addHeader(this, "Flagged cards", null);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         refresh();
     }
