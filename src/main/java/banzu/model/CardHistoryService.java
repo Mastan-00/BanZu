@@ -2,6 +2,8 @@ package banzu.model;
 
 import banzu.data.CardRepository;
 import banzu.data.FillUpRepository;
+import banzu.data.OverrideRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,16 +16,19 @@ public class CardHistoryService {
 
     private final CardRepository cards;
     private final FillUpRepository fillUps;
+    private final OverrideRepository overrides;
 
     /**
      * Makes a card history service that can search for a card's previous fill-ups.
      *
      * @param cards where cards are looked up
      * @param fillUps where card fill-ups are loaded from
+     * @param overrides where supervisor overrides are looked up
      */
-    public CardHistoryService(CardRepository cards, FillUpRepository fillUps) {
+    public CardHistoryService(CardRepository cards, FillUpRepository fillUps, OverrideRepository overrides) {
         this.cards = cards;
         this.fillUps = fillUps;
+        this.overrides = overrides;
     }
 
 
@@ -34,7 +39,7 @@ public class CardHistoryService {
      * @return empty if the card does not exist, otherwise a list of fill-ups
      * @throws IllegalArgumentException if the card ID is empty
      */
-    public Optional<List<FillUp>> findHistory(String cardID) {
+    public Optional<List<CardHistoryEntry>> findHistory(String cardID) {
         if (cardID == null || cardID.isBlank()) {
             throw new IllegalArgumentException(MSG_NO_CARD_ID);
         }
@@ -44,6 +49,11 @@ public class CardHistoryService {
             return Optional.empty();
         }
 
-        return Optional.of(List.copyOf(fillUps.findByCard(formattedCardID)));
+        List<CardHistoryEntry> history = new ArrayList<>();
+        for (FillUp fillUp : fillUps.findByCard(formattedCardID)) {
+            boolean overridden = overrides.findByFillUp(fillUp.getFillUpId()).isPresent();
+            history.add(new CardHistoryEntry(fillUp, overridden));
+        }
+        return Optional.of(List.copyOf(history));
     }
 }
