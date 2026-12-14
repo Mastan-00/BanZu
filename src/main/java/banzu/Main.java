@@ -4,6 +4,7 @@ import banzu.controller.DemoCardList;
 import banzu.controller.LoginController;
 import banzu.controller.RFIDScanner;
 import banzu.controller.ScannerListener;
+import banzu.controller.SupervisorHomeController;
 import banzu.controller.UsbPort;
 import banzu.controller.WorkerScreenController;
 import banzu.data.DatabaseConnection;
@@ -14,6 +15,7 @@ import banzu.data.SqliteStaffRepository;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
 import banzu.view.LoginView;
+import banzu.view.SupervisorHomeScreen;
 import banzu.view.WorkerScreen;
 import banzu.view.CitizenDisplay;
 import java.awt.event.WindowAdapter;
@@ -24,19 +26,23 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Optional;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 
-/** Where the app starts. It shows the login window first and opens the worker screen once a worker has logged in. */
+/**
+ * Where the app starts. It shows the login window first, then opens the right screen for
+ * whoever logged in: the scan screen for workers, the supervisor home for supervisors,
+ * and the admin screen for admins.
+ */
 public final class Main {
 
     /** The station this laptop sits at. Set to 1 for now, until the team decides where it should come from. */
     private static final int STATION_ID = 1;
 
     private final DatabaseConnection database = new DatabaseConnection();
-    private final LoginController login =
-            new LoginController(new StaffService(new SqliteStaffRepository(database)));
-    private final LoginView loginView = new LoginView(login, this::openWorkerScreen);
+    private final StaffService staffService = new StaffService(new SqliteStaffRepository(database));
+    private final LoginController login = new LoginController(staffService);
+    private final LoginView loginView = new LoginView(login, this::openHomeScreen);
     private final CitizenDisplay citizenDisplay = new CitizenDisplay();
-
     private Main() { }
 
     /**
@@ -48,6 +54,16 @@ public final class Main {
         // First run on a new laptop: make banzu.db from the scripts in the db folder.
         new DatabaseConnection().setUpIfEmpty(Path.of("db", "schema.sql"), Path.of("db", "sample_data.sql"));
         new Main().loginView.setVisible(true);
+    }
+
+    /** Runs right after a login. Picks the screen from the person's role. */
+    private void openHomeScreen() {
+        switch (login.screenToOpen()) {
+            case WORKER_SCREEN -> openWorkerScreen();
+            case SUPERVISOR_HOME -> openSupervisorHome();
+            case ADMIN_SCREEN -> openAdminScreen();
+            default -> loginView.showAgain();
+        }
     }
 
     /**
@@ -71,18 +87,62 @@ public final class Main {
         citizenDisplay.setVisible(true);
         Optional<ScannerListener> listener =
                 usb.map(port -> new ScannerListener(scanner, new DemoCardList(), port));
+        if (usb.isEmpty()) {
+            screen.showScannerMissing();
+        }
+        listener.ifPresent(l -> l.whenLinkLost(screen::showScannerMissing));
         listener.ifPresent(ScannerListener::start);
         screen.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         screen.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent event) {
                 listener.ifPresent(Main::stopListening);
-                login.logout();
-                loginView.showAgain();
                 citizenDisplay.setVisible(false);
+                logOutAndShowLogin();
             }
         });
         screen.setVisible(true);
+    }
+
+    /**
+     * Opens the supervisor's home screen. Each button gets plugged in here once its
+     * screen is built. Until then the button says it isn't ready yet.
+     */
+    private void openSupervisorHome() {
+        SupervisorHomeController controller = new SupervisorHomeController();
+        // TODO S4.1: plug in the OverrideDialog under Choice.OVERRIDE.
+        // TODO S4.2: plug in the card history screen under Choice.CARD_HISTORY.
+        // TODO S4.3: plug in the report screen under Choice.REPORTS.
+        SupervisorHomeScreen home = new SupervisorHomeScreen(controller, login.getStaffName());
+        logOutWhenClosed(home);
+        home.setVisible(true);
+    }
+
+    /**
+     * Opens the admin screen. The real AdminScreen (S4.4) uses staffService, which already
+     * has the admin logged in. Until it's built we just say so and go back to the login.
+     */
+    private void openAdminScreen() {
+        // TODO S4.4: swap this message for the AdminScreen, built with staffService,
+        // and pass it to logOutWhenClosed like the supervisor home.
+        JOptionPane.showMessageDialog(null, "The admin screen isn't ready yet. It's still being built.",
+                "BanZu - Admin", JOptionPane.INFORMATION_MESSAGE);
+        logOutAndShowLogin();
+    }
+
+    /** Logs the person out as soon as their window closes, so the next person has to log in. */
+    private void logOutWhenClosed(JFrame screen) {
+        screen.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                logOutAndShowLogin();
+            }
+        });
+    }
+
+    private void logOutAndShowLogin() {
+        login.logout();
+        loginView.showAgain();
     }
 
     private static void stopListening(ScannerListener listener) {

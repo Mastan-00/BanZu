@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import banzu.data.DatabaseException;
+import banzu.model.Admin;
 import banzu.model.FakeStaffRepository;
 import banzu.model.PinHasher;
 import banzu.model.Staff;
@@ -24,12 +25,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LoginControllerTest {
 
     private static final String SUPERVISOR_PIN = "2222";
+    private static final String ADMIN_PIN = "1111";
 
     private LoginController controller;
 
     @BeforeEach
     void setUp() {
         FakeStaffRepository staff = new FakeStaffRepository();
+        staff.add(new Admin(1, "Test Admin", PinHasher.hash(ADMIN_PIN), true));
         staff.add(new Supervisor(2, "Test Supervisor A", PinHasher.hash(SUPERVISOR_PIN), true));
         staff.add(new StationWorker(4, "Test Worker 1", true));
         staff.add(new StationWorker(8, "Test Worker 5", false));
@@ -98,5 +101,32 @@ class LoginControllerTest {
         LoginController brokenLogin = new LoginController(new StaffService(broken));
         assertNotEquals("", brokenLogin.login("WORKER", "4", ""));
         assertFalse(brokenLogin.isWorkerLoggedIn());
+    }
+
+    // After a login, each role gets its own screen: workers scan, supervisors get their
+    // home screen, admins get the admin screen.
+    @ParameterizedTest
+    @CsvSource({"WORKER, 4, '', WORKER_SCREEN", "SUPERVISOR, 2, 2222, SUPERVISOR_HOME",
+            "ADMIN, 1, 1111, ADMIN_SCREEN"})
+    void eachRoleOpensItsOwnScreen(String role, String typedId, String pin, HomeScreen expected) {
+        assertEquals("", controller.login(role, typedId, pin));
+        assertEquals(expected, controller.screenToOpen());
+    }
+
+    // A failed login or a logout means no screen should open.
+    @Test
+    void nothingOpensWhenNobodyIsLoggedIn() {
+        controller.login("SUPERVISOR", "2", "0000");
+        assertEquals(HomeScreen.NONE, controller.screenToOpen());
+        controller.login("WORKER", "4", "");
+        controller.logout();
+        assertEquals(HomeScreen.NONE, controller.screenToOpen());
+    }
+
+    // The supervisor home shows the name of whoever logged in.
+    @Test
+    void supervisorNameIsShown() {
+        controller.login("SUPERVISOR", "2", SUPERVISOR_PIN);
+        assertEquals("Test Supervisor A", controller.getStaffName());
     }
 }

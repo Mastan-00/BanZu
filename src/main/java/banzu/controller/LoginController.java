@@ -80,6 +80,23 @@ public class LoginController {
     }
 
     /**
+     * Works out which screen to open for whoever just logged in.
+     *
+     * @return the worker scan screen, the supervisor home, the admin screen, or NONE if nobody is logged in
+     */
+    public HomeScreen screenToOpen() {
+        if (!staffService.isLoggedIn()) {
+            return HomeScreen.NONE;
+        }
+        return switch (staffService.getLoggedIn().getRole()) {
+            case StationWorker.ROLE -> HomeScreen.WORKER_SCREEN;
+            case Supervisor.ROLE -> HomeScreen.SUPERVISOR_HOME;
+            case Admin.ROLE -> HomeScreen.ADMIN_SCREEN;
+            default -> HomeScreen.NONE;
+        };
+    }
+
+    /**
      * Gives the logged-in person's ID, which WorkerScreenController and RFIDScanner need for each fill-up.
      *
      * @return the staff ID
@@ -87,6 +104,16 @@ public class LoginController {
      */
     public int getStaffId() {
         return staffService.getLoggedIn().getStaffId();
+    }
+
+    /**
+     * Gives the logged-in person's name, so the home screen can show who is logged in.
+     *
+     * @return the staff name
+     * @throws IllegalStateException if nobody is logged in
+     */
+    public String getStaffName() {
+        return staffService.getLoggedIn().getName();
     }
 
     /** Logs the current person out. The next person has to log in before anything can be scanned (US11 AC3). */
