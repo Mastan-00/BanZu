@@ -160,4 +160,12 @@ class FuelCardTest {
         FuelCard card = cardIn(CardState.AVAILABLE);
         assertThrows(IllegalStateException.class, card::cancel);
     }
+
+    // The error names the method that was called, so "cancel", like flag and reactivate do.
+    @Test
+    void cancelErrorNamesTheMethod() {
+        FuelCard card = cardIn(CardState.AVAILABLE);
+        IllegalStateException error = assertThrows(IllegalStateException.class, card::cancel);
+        assertEquals("Card C0000001: cancel is not allowed when the card is AVAILABLE.", error.getMessage());
+    }
 }
