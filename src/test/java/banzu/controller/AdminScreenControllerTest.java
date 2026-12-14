@@ -169,6 +169,35 @@ class AdminScreenControllerTest {
                 controller.resetPin(UNKNOWN_ID, NEW_PIN));
     }
 
+    // ----- Removing staff (US8 AC2, US12 AC2) -----
+
+    // A removed worker can't log in, but their row stays so their fill-ups keep a name.
+    @Test
+    void removedPersonCantLogInButStaysInTheTable() {
+        assertTrue(controller.removeStaff(WORKER_ID).ok());
+
+        assertEquals(AdminScreenController.STATUS_REMOVED, rowFor(WORKER_ID).status());
+        assertEquals(STAFF_AT_START, controller.staffRows().size());
+        staff.logout();
+        assertThrows(IllegalArgumentException.class, () -> staff.login(WORKER_ID, null));
+    }
+
+    // Otherwise an admin could lock themselves out by mistake.
+    @Test
+    void adminCantRemoveThemselves() {
+        assertEquals(new Outcome(false, "You can't remove yourself"), controller.removeStaff(ADMIN_ID));
+        assertEquals(AdminScreenController.STATUS_ACTIVE, rowFor(ADMIN_ID).status());
+    }
+
+    // Guideline test, access: a supervisor who somehow reaches the screen still can't change staff.
+    @Test
+    void onlyAnAdminCanRemoveStaff() {
+        staff.logout();
+        staff.login(SUPERVISOR_ID, SUPERVISOR_PIN);
+
+        assertEquals(new Outcome(false, "Only an admin can manage staff"), controller.removeStaff(WORKER_ID));
+    }
+
     /** Finds one person's row, so tests don't depend on where it sits in the table. */
     private StaffRow rowFor(int staffId) {
         return controller.staffRows().stream()

@@ -28,6 +28,9 @@ public class AdminScreenController {
     /** Shown after a PIN reset. The new PIN isn't shown, so nobody can read it off the screen. */
     public static final String MSG_PIN_RESET = "New PIN saved for ID %d. The old one no longer works.";
 
+    /** Shown after removing someone. Their row stays, so their past fill-ups are kept. */
+    public static final String MSG_REMOVED = "Removed ID %d. They can't log in any more, but their fill-ups are kept.";
+
     /** Shown when the database can't be reached, instead of its technical message. */
     public static final String MSG_NO_DATABASE = "Can't reach the database. Nothing was changed.";
 
@@ -112,6 +115,20 @@ public class AdminScreenController {
         return attempt(() -> {
             staff.resetPin(staffId, newPin);
             return String.format(Locale.ROOT, MSG_PIN_RESET, staffId);
+        });
+    }
+
+    /**
+     * Removes someone so they can't log in (US8 AC2, US12 AC2). Their row stays, marked Removed,
+     * so the fill-up history still shows who served each card.
+     *
+     * @param staffId who to remove, from the row picked in the table
+     * @return success, or refused with the reason (e.g. an admin can't remove themselves)
+     */
+    public Outcome removeStaff(int staffId) {
+        return attempt(() -> {
+            staff.removeStaff(staffId);
+            return String.format(Locale.ROOT, MSG_REMOVED, staffId);
         });
     }
 
