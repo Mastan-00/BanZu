@@ -19,7 +19,7 @@ import javax.swing.border.EmptyBorder;
 public class LoginView extends JFrame {
 
     private static final int WINDOW_WIDTH = 420;
-    private static final int WINDOW_HEIGHT = 240;
+    private static final int WINDOW_HEIGHT = 280;
     private static final int ROWS = 4;
     private static final int COLUMNS = 2;
     private static final int GAP = 8;
@@ -45,6 +45,8 @@ public class LoginView extends JFrame {
         setContentPane(buildForm());
         updatePinBox();
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+        Theme.addHeader(this, "Staff login", "Fuel card system");
+        setLocationRelativeTo(null);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
     }
 
@@ -52,14 +54,16 @@ public class LoginView extends JFrame {
     public void showAgain() {
         idField.setText("");
         pinField.setText("");
+        messageLabel.setForeground(Theme.OK_COLOUR);
         messageLabel.setText("Logged out.");
         setVisible(true);
     }
 
     private JPanel buildForm() {
         JPanel form = new JPanel(new GridLayout(ROWS, COLUMNS, GAP, GAP));
-        JButton loginButton = new JButton("Log in");
+        JButton loginButton = Theme.primary(new JButton("Log in"));
         loginButton.addActionListener(e -> login());
+        getRootPane().setDefaultButton(loginButton); // Enter key logs in
         roleBox.addActionListener(e -> updatePinBox());
         form.add(new JLabel("Role:"));
         form.add(roleBox);
@@ -73,7 +77,8 @@ public class LoginView extends JFrame {
         // so longer messages like "Can't reach the database. Please tell an admin." were cut off.
         JPanel window = new JPanel(new BorderLayout(GAP, GAP));
         window.setBorder(new EmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        window.add(form, BorderLayout.CENTER);
+        window.add(Theme.card(form), BorderLayout.CENTER);
+        messageLabel.setForeground(Theme.REFUSED_COLOUR);
         window.add(messageLabel, BorderLayout.SOUTH);
         return window;
     }
@@ -89,6 +94,7 @@ public class LoginView extends JFrame {
                 new String(pinField.getPassword()));
         pinField.setText("");
         if (!problem.isEmpty()) {
+            messageLabel.setForeground(Theme.REFUSED_COLOUR);
             messageLabel.setText(problem);
         } else {
             messageLabel.setText(" ");
