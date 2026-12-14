@@ -45,6 +45,25 @@ class CardHistoryServiceTest {
         assertEquals(List.of("C0000001"), searchedCardIDs);
     }
 
+    @Test
+    void unknownCardWithoutSearchingFillUps() {
+        Optional<List<FillUp>> result = service.findHistory("C9999999");
+
+        assertTrue(result.isEmpty());
+        assertTrue(searchedCardIDs.isEmpty());
+    }
+    
+    @Test
+    void KnownCardWithNoFillUps() {
+        cards.put("C0000001", new FuelCard("C0000001"));
+
+        Optional<List<FillUp>> result = service.findHistory("C0000001");
+
+        assertTrue(result.isPresent());
+        assertTrue(result.orElseThrow().isEmpty());
+        assertEquals(List.of("C0000001"), searchedCardIDs);
+    }
+
     private class FakeCards implements CardRepository {
         @Override
         public Optional<FuelCard> findById(String cardID) {
