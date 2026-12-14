@@ -1,9 +1,14 @@
 package banzu.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import banzu.controller.AdminScreenController.Outcome;
 import banzu.controller.AdminScreenController.StaffRow;
+import banzu.data.DatabaseException;
 import banzu.model.Admin;
 import banzu.model.FakeStaffRepository;
 import banzu.model.PinHasher;
@@ -13,6 +18,8 @@ import banzu.model.Supervisor;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Checks the admin screen's logic with a fake staff table, so no window or database is needed. */
 class AdminScreenControllerTest {
@@ -21,8 +28,10 @@ class AdminScreenControllerTest {
     private static final int SUPERVISOR_ID = 2;
     private static final int WORKER_ID = 3;
     private static final int REMOVED_WORKER_ID = 4;
+    private static final int STAFF_AT_START = 4;
     private static final String ADMIN_PIN = "1111";
     private static final String SUPERVISOR_PIN = "2222";
+    private static final String NEW_PIN = "4321";
 
     private FakeStaffRepository repository;
     private StaffService staff;
@@ -39,6 +48,8 @@ class AdminScreenControllerTest {
         staff.login(ADMIN_ID, ADMIN_PIN);
         controller = new AdminScreenController(staff);
     }
+
+    // ----- The staff table -----
 
     @Test
     void tableListsEveryoneLowestIdFirst() {
@@ -67,11 +78,72 @@ class AdminScreenControllerTest {
         assertThrows(IllegalStateException.class, controller::staffRows);
     }
 
+    // ----- Adding staff (US8 AC1) -----
+
+    // A new supervisor can log in at once, and their PIN is only stored as a hash (US8 AC3).
+    @Test
+    void addedSupervisorCanLogInStraightAway() {
+        Outcome outcome = controller.addStaff("New Supervisor", Supervisor.ROLE, NEW_PIN);
+
+        int newId = newestId();
+        assertTrue(outcome.ok());
+        assertTrue(outcome.message().contains("ID " + newId));
+        assertNotEquals(NEW_PIN, repository.findById(newId).orElseThrow().getPinHash());
+        staff.logout();
+        assertEquals(newId, staff.login(newId, NEW_PIN).getStaffId());
+    }
+
+    // Workers have no PIN, so whatever is in the PIN box is ignored.
+    @Test
+    void addedWorkerLogsInWithoutAPin() {
+        assertTrue(controller.addStaff("New Worker", StationWorker.ROLE, NEW_PIN).ok());
+
+        int newId = newestId();
+        assertNull(repository.findById(newId).orElseThrow().getPinHash());
+        staff.logout();
+        assertEquals(newId, staff.login(newId, null).getStaffId());
+    }
+
+    // Guideline test, bad input: each one is refused with StaffService's reason, and nobody is added.
+    @ParameterizedTest(name = "name \"{0}\", role {1}, PIN \"{2}\"")
+    @CsvSource({
+        "'',   SUPERVISOR, 1234, Please enter a name",
+        "Sara, ADMIN,      1234, Role must be WORKER or SUPERVISOR",
+        "Sara, SUPERVISOR, 123,  PIN must be exactly 4 digits",
+        "Sara, SUPERVISOR, abcd, PIN must be exactly 4 digits"
+    })
+    void badInputIsRefusedAndNobodyIsAdded(String name, String role, String pin, String reason) {
+        assertEquals(new Outcome(false, reason), controller.addStaff(name, role, pin));
+        assertEquals(STAFF_AT_START, controller.staffRows().size());
+    }
+
+    @Test
+    void databaseErrorShowsAFriendlyMessage() {
+        FakeStaffRepository broken = new FakeStaffRepository() {
+            @Override
+            public int add(String name, String role, String pinHash) {
+                throw new DatabaseException("disk full", null);
+            }
+        };
+        broken.add(new Admin(ADMIN_ID, "Test Admin", PinHasher.hash(ADMIN_PIN), true));
+        StaffService service = new StaffService(broken);
+        service.login(ADMIN_ID, ADMIN_PIN);
+
+        Outcome outcome = new AdminScreenController(service).addStaff("New Worker", StationWorker.ROLE, null);
+
+        assertEquals(new Outcome(false, AdminScreenController.MSG_NO_DATABASE), outcome);
+    }
+
     /** Finds one person's row, so tests don't depend on where it sits in the table. */
     private StaffRow rowFor(int staffId) {
         return controller.staffRows().stream()
                 .filter(row -> row.staffId() == staffId)
                 .findFirst()
                 .orElseThrow();
+    }
+
+    /** The ID of the person added last. IDs only go up, so it's the biggest one. */
+    private int newestId() {
+        return controller.staffRows().stream().mapToInt(StaffRow::staffId).max().orElseThrow();
     }
 }
