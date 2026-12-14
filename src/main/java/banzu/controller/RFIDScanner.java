@@ -122,6 +122,11 @@ public class RFIDScanner {
         return checkService.nextAllowedDate(currentCardID);
     }
 
+    /** @return the next day the current card can come back */
+    public LocalDate nextAllowedDate() {
+        return checkService.nextAllowedDate(currentCardID);
+    }
+
     private ScanResult resultFor(String cardID) {
         if (!checkService.isKnown(cardID)) {
             return new ScanResult(Status.UNKNOWN, "Unknown card");

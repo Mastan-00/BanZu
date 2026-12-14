@@ -1,5 +1,6 @@
 package banzu.view;
 
+import banzu.controller.OverrideController;
 import banzu.controller.RFIDScanner;
 import banzu.controller.RFIDScanner.ScanResult;
 import banzu.controller.RFIDScanner.Status;
@@ -34,6 +35,7 @@ public class WorkerScreen extends JFrame {
 
     private final Consumer<ScanResult> resultObserver;
     private final transient RFIDScanner scanner;
+    private transient OverrideController override;
     private final JLabel messageLabel = new JLabel("", JLabel.CENTER);
     private final JTextField amountField = new JTextField(FIELD_COLUMNS);
     private final JButton confirmButton = new JButton("Confirm");
@@ -71,6 +73,15 @@ public class WorkerScreen extends JFrame {
     }
 
     /**
+     * Connects the "Supervisor override" button.
+     *
+     * @param override checks the supervisor and saves the override
+     */
+    public void setOverride(OverrideController override) {
+        this.override = override;
+    }
+
+    /**
      * Saves what the worker typed.
      *
      * @param amount the money typed, in IQD (only IQD for now)
@@ -78,7 +89,7 @@ public class WorkerScreen extends JFrame {
      */
     public double enterAmount(double amount) {
         int iqd = Unit.IQD.toIqd(amount);
-        LocalDate next = scanner.enterAmount(iqd, Unit.IQD.toLitres(amount));
+        LocalDate next = save(iqd, Unit.IQD.toLitres(amount));
         reset(); // the card ID stays in the box so the worker can see who was saved
         messageLabel.setForeground(OK_COLOUR);
         print("Saved for " + scanner.currentCardID() + "\nNext allowed date: " + next);
@@ -94,8 +105,36 @@ public class WorkerScreen extends JFrame {
         messageLabel.setText("<html><center>" + msg.replace("\n", "<br>") + "</center></html>");
     }
 
+    /** An approved card is saved with its override, any other card the normal way. */
+    private LocalDate save(int iqd, double litres) {
+        if (override != null && override.isApprovedFor(scanner.currentCardID())) {
+            override.save(iqd, litres);
+            return scanner.nextAllowedDate();
+        }
+        return scanner.enterAmount(iqd, litres);
+    }
+
+    private void openOverrideDialog() {
+        if (override == null) {
+            return; // nothing to open if setOverride() was never called
+        }
+        String cardId = scanner.currentCardID();
+        new OverrideDialog(this, override, cardId).setVisible(true); // waits until closed
+        // Another card may have been tapped while the dialog was open.
+        if (override.isApprovedFor(scanner.currentCardID())) {
+            setFormEnabled(true);
+            overrideButton.setVisible(false);
+            amountField.setText(String.valueOf((int) scanner.suggestAmount()));
+            messageLabel.setForeground(OK_COLOUR);
+            print("Override approved for " + cardId + "\nEnter the amount.");
+        }
+    }
+
     private void showResult(ScanResult result) {
         reset();
+        if (override != null) {
+            override.cancel(); // a new card check drops the old approval
+        }
         boolean allowed = result.status() == Status.ALLOWED;
         messageLabel.setForeground(allowed ? OK_COLOUR : REFUSED_COLOUR);
         print(result.message());
@@ -169,7 +208,7 @@ public class WorkerScreen extends JFrame {
 
     private JPanel buildBottom() {
         confirmButton.addActionListener(e -> confirm());
-        overrideButton.addActionListener(e -> print("Override is coming in S4.1."));
+        overrideButton.addActionListener(e -> openOverrideDialog());
         JPanel form = new JPanel(new FlowLayout());
         form.add(new JLabel("Amount:"));
         form.add(amountField);

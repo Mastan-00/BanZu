@@ -3,6 +3,7 @@ package banzu;
 import banzu.controller.BlockCardController;
 import banzu.controller.DemoCardList;
 import banzu.controller.LoginController;
+import banzu.controller.OverrideController;
 import banzu.controller.RFIDScanner;
 import banzu.controller.ReviewFlaggedController;
 import banzu.controller.ScannerListener;
@@ -15,8 +16,10 @@ import banzu.data.SqliteCardBlockRepository;
 import banzu.data.SqliteCardRepository;
 import banzu.data.SqliteFillUpRepository;
 import banzu.data.SqliteFlagRepository;
+import banzu.data.SqliteOverrideRepository;
 import banzu.data.SqliteStaffRepository;
 import banzu.model.BlockCardService;
+import banzu.model.OverrideService;
 import banzu.model.StaffService;
 import banzu.model.WeeklyCheckService;
 import banzu.view.BlockCardDialog;
@@ -92,6 +95,10 @@ public final class Main {
                 fromArduino, toArduino);
         WorkerScreen screen = new WorkerScreen(scanner, citizenDisplay::print);
         citizenDisplay.setVisible(true);
+        OverrideService overrides = new OverrideService(new SqliteStaffRepository(database),
+                weeklyCheck, new SqliteOverrideRepository(database));
+        screen.setOverride(new OverrideController(overrides, STATION_ID, workerId,
+                Clock.systemDefaultZone()));
         Optional<ScannerListener> listener =
                 usb.map(port -> new ScannerListener(scanner, new DemoCardList(), port));
         if (usb.isEmpty()) {
