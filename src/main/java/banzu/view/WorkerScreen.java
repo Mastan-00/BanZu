@@ -42,6 +42,9 @@ public class WorkerScreen extends JFrame {
     public static final String MSG_NO_SCANNER =
             "Scanner not connected.\nType the card ID and press Check card.";
 
+    /** Shown when the scanner saw a card but couldn't read it (US1 criterion 2). */
+    public static final String MSG_TAP_AGAIN = "Card not read.\nPlease tap the card again.";
+
     private final Consumer<ScanResult> resultObserver;
     private final transient RFIDScanner scanner;
     private transient OverrideController override;
@@ -219,6 +222,11 @@ public class WorkerScreen extends JFrame {
             return;
         }
         scanner.handleCard(cardID);
+    }
+
+    /** Asks for another tap after a bad read. Nothing was checked or saved. */
+    public void showTapAgain() {
+        SwingUtilities.invokeLater(() -> showError(MSG_TAP_AGAIN));
     }
 
     /**

@@ -22,12 +22,16 @@ public class ScannerListener implements AutoCloseable {
     // An RC522 UID is 4, 7 or 10 bytes, so 8 to 20 hex characters.
     private static final Pattern UID = Pattern.compile("[0-9A-Fa-f]{8,20}");
 
+    /** The Arduino sends this line when it saw a card but couldn't read it (US1 criterion 2). */
+    public static final String MISREAD = "E";
+
     private final LineSource lines;
     private final Consumer<String> whereCardsGo;
     private final CardLookup cards;
     private final AutoCloseable port;
     private volatile boolean running;
     private volatile Runnable whenLinkLost = () -> { };
+    private volatile Runnable whenMisread = () -> { };
     private Thread thread;
 
     /**
@@ -72,6 +76,16 @@ public class ScannerListener implements AutoCloseable {
      */
     public void whenLinkLost(Runnable action) {
         this.whenLinkLost = Objects.requireNonNull(action, "action");
+    }
+
+    /**
+     * Says what to do when a card was seen but not read, so the citizen can tap again
+     * (US1 criterion 2). Nothing is checked or saved for that tap.
+     *
+     * @param action what to do, e.g. show "tap the card again"
+     */
+    public void whenMisread(Runnable action) {
+        this.whenMisread = Objects.requireNonNull(action, "action");
     }
 
     /** Starts listening on a background thread. */
@@ -129,6 +143,10 @@ public class ScannerListener implements AutoCloseable {
     }
 
     private void handleLine(String uid) {
+        if (MISREAD.equals(uid)) {
+            whenMisread.run();
+            return;
+        }
         if (!UID.matcher(uid).matches()) {
             return; // noise, e.g. while the Arduino restarts
         }

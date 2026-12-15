@@ -25,8 +25,13 @@ void setup() {
 
 void loop() {
   readAnswer();
-  if (reader.PICC_IsNewCardPresent() && reader.PICC_ReadCardSerial()) {
-    sendUid();
+  if (reader.PICC_IsNewCardPresent()) {
+    if (reader.PICC_ReadCardSerial()) {
+      sendUid();
+    } else {
+      Serial.println("E");  // card seen but not read: the app asks for another tap
+      showRed();
+    }
     reader.PICC_HaltA();  // so one tap is only read once
   }
 }

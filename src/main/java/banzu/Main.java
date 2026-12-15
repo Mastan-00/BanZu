@@ -117,6 +117,7 @@ public final class Main {
             screen.showScannerMissing();
         }
         listener.ifPresent(l -> l.whenLinkLost(screen::showScannerMissing));
+        listener.ifPresent(l -> l.whenMisread(screen::showTapAgain));
         listener.ifPresent(ScannerListener::start);
         screen.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         screen.addWindowListener(new WindowAdapter() {
