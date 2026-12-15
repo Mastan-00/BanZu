@@ -309,6 +309,62 @@ class ScannerListenerTest {
         assertFalse(listener.isRunning());
     }
 
+    @Test
+    void misreadAsksForAnotherTapAndChecksNothing() {
+        AtomicInteger misreads = new AtomicInteger();
+        ScannerListener listener = listener("E\n");
+        listener.whenMisread(misreads::incrementAndGet);
+
+        listener.listen();
+
+        assertEquals(1, misreads.get());
+        assertTrue(results.isEmpty()); // no card was checked
+        assertEquals("", sent.toString(StandardCharsets.US_ASCII)); // no G or R
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"xyz", "A#9?zz", "12", "e"})
+    void noiseIsStillSkippedWithoutAskingForATap(String noise) {
+        AtomicInteger misreads = new AtomicInteger();
+        ScannerListener listener = listener(noise + "\n");
+        listener.whenMisread(misreads::incrementAndGet);
+
+        listener.listen();
+
+        assertEquals(0, misreads.get());
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    void aMisreadThenAGoodTapStillChecksTheCard() {
+        AtomicInteger misreads = new AtomicInteger();
+        ScannerListener listener = listener("E\nAA969032\n");
+        listener.whenMisread(misreads::incrementAndGet);
+
+        listener.listen();
+
+        assertEquals(1, misreads.get());
+        assertEquals(List.of(RFIDScanner.Status.ALLOWED), results);
+    }
+
+    @Test
+    void misreadActionCannotBeNull() {
+        ScannerListener listener = listener("");
+        assertThrows(NullPointerException.class, () -> listener.whenMisread(null));
+    }
+
+    @Test
+    void aTapIsCheckedWithinOneSecond() {
+        ScannerListener listener = listener("AA969032\n");
+
+        long start = System.nanoTime();
+        listener.listen();
+        long tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertEquals(List.of(RFIDScanner.Status.ALLOWED), results);
+        assertTrue(tookMs < 1000, "took " + tookMs + " ms"); // NFR7: answer within 1 second
+    }
+
     private static void waitFor(BooleanSupplier done) throws InterruptedException {
         long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         while (!done.getAsBoolean() && System.nanoTime() < end) {
