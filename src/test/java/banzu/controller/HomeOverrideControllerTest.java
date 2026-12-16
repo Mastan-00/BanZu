@@ -68,7 +68,7 @@ class HomeOverrideControllerTest {
     @ParameterizedTest(name = "chip {0} -> {1}")
     @CsvSource({
         "AA969032, C0000010",   // white demo card
-        "6570d33e, C0000060",   // blue tag, lower case from the Arduino
+        "6570d33e, C0000011",   // blue tag, lower case from the Arduino
         "DEADBEEF, DEADBEEF",   // unknown chip keeps its UID
     })
     void tappedCardGivesItsCardId(String chipUid, String cardId) {

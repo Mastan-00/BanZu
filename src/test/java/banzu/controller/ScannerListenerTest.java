@@ -41,10 +41,10 @@ class ScannerListenerTest {
     private final List<RFIDScanner.Status> results = new ArrayList<>();
     private boolean portClosed;
 
-    /** A scanner with one good card (C0000010) and one blocked card (C0000060). */
+    /** A scanner with one good card (C0000010) and one blocked card (C0000011, blocked in this fake only). */
     private RFIDScanner scanner(InputStream fromArduino) {
         Map<String, CardState> known = Map.of(
-                "C0000010", CardState.AVAILABLE, "C0000060", CardState.DEACTIVATED);
+                "C0000010", CardState.AVAILABLE, "C0000011", CardState.DEACTIVATED);
         CardRepository cards = new CardRepository() {
             @Override
             public Optional<FuelCard> findById(String id) {
@@ -92,7 +92,7 @@ class ScannerListenerTest {
     @CsvSource({
         "AA969032, G",   // white card -> C0000010, allowed
         "aa969032, G",   // lower case still works
-        "6570D33E, R",   // blue tag -> C0000060, deactivated
+        "6570D33E, R",   // blue tag -> C0000011, deactivated
         "DEADBEEF, R",   // chip we don't know
     })
     void answersEachChip(String uid, String light) {
@@ -256,7 +256,7 @@ class ScannerListenerTest {
     @ParameterizedTest(name = "chip {0} -> {1}")
     @CsvSource({
         "AA969032, C0000010",   // white card
-        "6570d33e, C0000060",   // blue tag, lower case
+        "6570d33e, C0000011",   // blue tag, lower case
         "DEADBEEF, DEADBEEF",   // unknown chip keeps its UID
     })
     void passesOnTheCardIDOfEachTap(String uid, String cardID) {
@@ -305,7 +305,7 @@ class ScannerListenerTest {
         listener.close();
         waitFor(() -> !listener.isRunning());
 
-        assertEquals(List.of("C0000060"), tapped);
+        assertEquals(List.of("C0000011"), tapped);
         assertFalse(listener.isRunning());
     }
 
