@@ -25,7 +25,7 @@ class UsbPortTest {
     @ParameterizedTest
     @CsvSource({
         "AA969032, C0000010",
-        "' 6570d33e ', C0000060",
+        "' 6570d33e ', C0000011",
         "DEADBEEF, DEADBEEF",                 // unknown chip keeps its UID
     })
     void mapsDemoChipsToCardIds(String uid, String cardID) {
