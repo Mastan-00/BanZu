@@ -32,3 +32,6 @@ target/
 
 # SQLite databases
 *.db
+
+# macOS folder files
+.DS_Store
