@@ -1,4 +1,11 @@
 Coding Standards:
+We follow the Code Conventions for the Java Programming Language (Oracle, 1999) for
+naming and layout: PascalCase classes, camelCase methods and variables, UPPER_CASE
+constants, 4 spaces per indent, one statement per line and Javadoc comments.
+One difference: we allow lines longer than its 80 characters.
+https://www.oracle.com/java/technologies/javase/codeconventions-contents.html
+
+On top of that the team checks these rules in every review:
 1. Meaningful names - functions are verbs, classes are nouns. 
 2. Small functions
 3. No magic numbers, limits are constants
